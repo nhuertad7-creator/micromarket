@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Micromercado Condominio</title>
+  <style>
+    :root {
+      --primary: #16a34a;
+      --dark: #111827;
+      --bg: #f3f4f6;
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--dark); padding-bottom: 100px; }
+    header {
+      background: var(--dark);
+      color: #fff;
+      padding: 16px;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { font-size: 1.25rem; margin-bottom: 4px; }
+    header p { font-size: 0.85rem; color: #d1d5db; }
+    .container { max-width: 600px; margin: 0 auto; padding: 14px; }
+    .filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 10px; }
+    .filters button {
+      border: 1px solid #d1d5db;
+      background: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .filters button.active { background: var(--dark); color: #fff; border-color: var(--dark); }
+    .grid { display: grid; gap: 10px; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .info h3 { font-size: 0.98rem; margin-bottom: 2px; }
+    .info span { font-size: 0.8rem; color: #6b7280; display: block; }
+    .price { font-weight: 700; color: var(--primary); margin-top: 4px; font-size: 0.95rem; }
+    .controls { display: flex; align-items: center; gap: 8px; }
+    .controls button {
+      width: 30px; height: 30px; border-radius: 50%; border: none;
+      background: var(--bg); font-size: 1.1rem; font-weight: 700; cursor: pointer;
+    }
+    .controls button.add { background: var(--primary); color: #fff; }
+    .qty { min-width: 18px; text-align: center; font-weight: 600; }
+    .footer-cart {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #fff; border-top: 1px solid #e5e7eb;
+      padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+    }
+    .cart-total { font-size: 0.9rem; }
+    .cart-total strong { display: block; font-size: 1.1rem; color: var(--dark); }
+    .btn-wa {
+      background: #25d366; color: #fff; border: none; padding: 12px 18px;
+      border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer;
+    }
+    .btn-wa:disabled { background: #9ca3af; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🏪 Micromercado Condominio</h1>
+    <p>Lun–Vie: 07:00 a 00:00 | Sáb–Dom: 07:00 a 02:00</p>
+  </header>
+
+  <div class="container">
+    <div class="filters" id="filters"></div>
+    <div class="grid" id="catalog"></div>
+  </div>
+
+  <div class="footer-cart">
+    <div class="cart-total">
+      <span id="cart-count">0 productos</span>
+      <strong id="cart-total">$0</strong>
+    </div>
+    <button class="btn-wa" id="btn-order" disabled onclick="sendWhatsApp()">
+      Pedir por WhatsApp
+    </button>
+  </div>
+
+  <script>
+    const WHATSAPP_NUMERO = "56994950735";
+
+    const PRODUCTOS = [
+      { id: 1, cat: "Latas frías", nombre: "Coca-Cola Normal Lata 350 ml", desc: "Bien helada", precio: 1000 },
+      { id: 2, cat: "Latas frías", nombre: "Coca-Cola Zero Lata 350 ml", desc: "Bien helada", precio: 1000 },
+      { id: 3, cat: "Latas frías", nombre: "Sprite / Fanta Lata 350 ml", desc: "Consultar sabor", precio: 1000 },
+      { id: 4, cat: "Latas frías", nombre: "Agua Mineral 1.5 L", desc: "Con o sin gas", precio: 1100 },
+      { id: 5, cat: "Almuerzo", nombre: "Fideos 400 g", desc: "Tallarines / espirales", precio: 1000 },
+      { id: 6, cat: "Almuerzo", nombre: "Salsa de tomates 200 g", desc: "Sobre", precio: 650 },
+      { id: 7, cat: "Almuerzo", nombre: "Arroz 1 kg", desc: "Grado 2", precio: 1600 },
+      { id: 8, cat: "Almuerzo", nombre: "Aceite vegetal 900 ml", desc: "Botella", precio: 2100 },
+      { id: 9, cat: "Once y snacks", nombre: "Pan de molde", desc: "Blanco o integral", precio: 2200 },
+      { id: 10, cat: "Once y snacks", nombre: "Papas fritas / snack", desc: "Bolsa mediana", precio: 1500 },
+      { id: 11, cat: "Once y snacks", nombre: "Galletas", desc: "Dulces o saladas", precio: 800 },
+      { id: 12, cat: "Once y snacks", nombre: "Azúcar 1 kg", desc: "Bolsa", precio: 1400 },
+      { id: 13, cat: "Aseo", nombre: "Papel higiénico (pack 4)", desc: "Emergencia", precio: 2000 },
+      { id: 14, cat: "Aseo", nombre: "Lavalozas 500 ml", desc: "Botella", precio: 1500 },
+      { id: 15, cat: "Aseo", nombre: "Cloro 1 L", desc: "Botella", precio: 1000 },
+    ];
+
+    const cart = {};
+    let currentCat = "Todos";
+    const categorias = ["Todos", ...new Set(PRODUCTOS.map(p => p.cat))];
+
+    const formatCLP = (n) => "$" + n.toLocaleString("es-CL");
+
+    function renderFilters() {
+      const el = document.getElementById("filters");
+      el.innerHTML = categorias.map(c =>
+        `<button class="${c === currentCat ? "active" : ""}" onclick="setCat('${c}')">${c}</button>`
+      ).join("");
+    }
+
+    function setCat(cat) {
+      currentCat = cat;
+      renderFilters();
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      const list = currentCat === "Todos" ? PRODUCTOS : PRODUCTOS.filter(p => p.cat === currentCat);
+      document.getElementById("catalog").innerHTML = list.map(p => {
+        const q = cart[p.id] || 0;
+        return `
+          <div class="card">
+            <div class="info">
+              <h3>${p.nombre}</h3>
+              <span>${p.cat} • ${p.desc}</span>
+              <div class="price">${formatCLP(p.precio)}</div>
+            </div>
+            <div class="controls">
+              ${q > 0 ? `<button onclick="changeQty(${p.id}, -1)">−</button><span class="qty">${q}</span>` : ""}
+              <button class="add" onclick="changeQty(${p.id}, 1)">+</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function changeQty(id, delta) {
+      cart[id] = Math.max(0, (cart[id] || 0) + delta);
+      if (cart[id] === 0) delete cart[id];
+      renderCatalog();
+      updateFooter();
+    }
+
+    function updateFooter() {
+      let count = 0, total = 0;
+      for (const [id, q] of Object.entries(cart)) {
+        const p = PRODUCTOS.find(item => item.id == id);
+        count += q;
+        total += p.precio * q;
+      }
+      document.getElementById("cart-count").textContent = `${count} ${count === 1 ? "producto" : "productos"}`;
+      document.getElementById("cart-total").textContent = formatCLP(total);
+      document.getElementById("btn-order").disabled = count === 0;
+    }
+
+    function sendWhatsApp() {
+      let msg = "Hola! Quiero hacer un pedido en el Micromercado:\n\n";
+      let total = 0;
+      for (const [id, q] of Object.entries(cart)) {
+        const p = PRODUCTOS.find(item => item.id == id);
+        const sub = p.precio * q;
+        total += sub;
+        msg += `• ${q}x ${p.nombre} (${formatCLP(sub)})\n`;
+      }
+      msg += `\n*Total: ${formatCLP(total)}*\n`;
+      msg += `Mi depto / entrega: `;
+      const url = `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(msg)}`;
+      window.open(url, "_blank");
+    }
+
+    renderFilters();
+    renderCatalog();
+  </script>
+</body>
+</html>
