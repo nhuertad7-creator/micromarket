@@ -7,176 +7,332 @@
   <style>
     :root {
       --primary: #16a34a;
+      --primary-dark: #15803d;
       --dark: #111827;
       --bg: #f3f4f6;
       --card: #ffffff;
       --border: #e5e7eb;
+      --muted: #6b7280;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--dark); padding-bottom: 104px; }
+    body { background: var(--bg); color: var(--dark); padding-bottom: 108px; }
     header {
       background: var(--dark);
       color: #fff;
       padding: 16px;
-      text-align: center;
       position: sticky;
       top: 0;
-      z-index: 10;
+      z-index: 20;
     }
-    header h1 { font-size: 1.25rem; margin-bottom: 4px; }
+    .header-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    header h1 { font-size: 1.25rem; }
     header p { font-size: 0.85rem; color: #d1d5db; }
-    .container { max-width: 600px; margin: 0 auto; padding: 14px; }
-    .filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 10px; }
+    .nav-actions { display: flex; gap: 8px; }
+    .nav-btn {
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-btn.active { background: var(--primary); border-color: var(--primary); }
+
+    .container { max-width: 980px; margin: 0 auto; padding: 16px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Catálogo adaptable */
+    .filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 14px; }
     .filters button {
       border: 1px solid #d1d5db;
       background: #fff;
-      padding: 6px 12px;
+      padding: 7px 14px;
       border-radius: 999px;
-      font-size: 0.85rem;
+      font-size: 0.86rem;
       white-space: nowrap;
       cursor: pointer;
     }
     .filters button.active { background: var(--dark); color: #fff; border-color: var(--dark); }
-    .grid { display: grid; gap: 10px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 720px) {
+      .grid { grid-template-columns: repeat(2, 1fr); }
+    }
     .card {
       background: var(--card);
-      border-radius: 12px;
-      padding: 12px 14px;
+      border-radius: 14px;
+      padding: 14px 16px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }
-    .info h3 { font-size: 0.98rem; margin-bottom: 2px; }
-    .info span { font-size: 0.8rem; color: #6b7280; display: block; }
-    .price { font-weight: 700; color: var(--primary); margin-top: 4px; font-size: 0.95rem; }
+    .info h3 { font-size: 1rem; margin-bottom: 2px; }
+    .info span { font-size: 0.82rem; color: var(--muted); display: block; }
+    .price { font-weight: 700; color: var(--primary); margin-top: 6px; font-size: 0.98rem; }
     .controls { display: flex; align-items: center; gap: 8px; }
     .controls button {
-      width: 30px; height: 30px; border-radius: 50%; border: none;
-      background: var(--bg); font-size: 1.1rem; font-weight: 700; cursor: pointer;
+      width: 32px; height: 32px; border-radius: 50%; border: none;
+      background: var(--bg); font-size: 1.15rem; font-weight: 700; cursor: pointer;
     }
     .controls button.add { background: var(--primary); color: #fff; }
-    .qty { min-width: 18px; text-align: center; font-weight: 600; }
+    .qty { min-width: 20px; text-align: center; font-weight: 700; }
+
+    /* Barra inferior catálogo */
     .footer-cart {
       position: fixed; bottom: 0; left: 0; right: 0;
       background: #fff; border-top: 1px solid var(--border);
-      padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px;
       box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
-      z-index: 20;
+      z-index: 25;
     }
-    .cart-total { font-size: 0.9rem; }
-    .cart-total strong { display: block; font-size: 1.1rem; color: var(--dark); }
-    .btn-wa {
-      background: #25d366; color: #fff; border: none; padding: 12px 18px;
-      border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer;
-    }
-    .btn-wa:disabled { background: #9ca3af; cursor: not-allowed; }
-
-    /* Modal de checkout */
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.55);
-      display: none; align-items: flex-end; justify-content: center; z-index: 40;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: #fff; width: 100%; max-width: 600px;
-      border-radius: 18px 18px 0 0; padding: 18px 16px 24px;
-      max-height: 88vh; overflow-y: auto;
-    }
-    .modal-head {
+    .footer-inner {
+      max-width: 980px; margin: 0 auto;
       display: flex; justify-content: space-between; align-items: center;
+    }
+    .cart-total span { font-size: 0.88rem; color: var(--muted); display: block; }
+    .cart-total strong { font-size: 1.12rem; color: var(--dark); }
+    .btn-primary {
+      background: var(--primary); color: #fff; border: none;
+      padding: 12px 18px; border-radius: 10px; font-weight: 700;
+      font-size: 0.95rem; cursor: pointer;
+    }
+    .btn-primary:disabled { background: #9ca3af; cursor: not-allowed; }
+
+    /* Página de carrito */
+    .cart-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 820px) {
+      .cart-layout { grid-template-columns: 1.15fr 0.85fr; align-items: start; }
+    }
+    .panel {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+    }
+    .panel h2 { font-size: 1.12rem; margin-bottom: 12px; }
+    .order-badge {
+      display: inline-block;
+      background: #ecfdf5;
+      color: var(--primary-dark);
+      border: 1px solid #bbf7d0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.9rem;
       margin-bottom: 12px;
     }
-    .modal-head h2 { font-size: 1.1rem; }
-    .btn-close {
-      background: var(--bg); border: none; border-radius: 999px;
-      width: 32px; height: 32px; font-size: 1.1rem; cursor: pointer;
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
     }
-    .summary-list {
-      border: 1px solid var(--border); border-radius: 10px;
-      padding: 10px 12px; margin-bottom: 14px; font-size: 0.9rem;
-    }
-    .summary-row { display: flex; justify-content: space-between; margin-bottom: 6px; }
-    .summary-row:last-child { margin-bottom: 0; }
-    .field-label { display: block; font-size: 0.88rem; font-weight: 600; margin: 10px 0 6px; }
+    .cart-item:last-child { border-bottom: none; }
+    .field-label { display: block; font-size: 0.9rem; font-weight: 700; margin: 12px 0 6px; }
     .option-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .option-btn {
       border: 1.5px solid #d1d5db; background: #fff; border-radius: 10px;
-      padding: 10px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+      padding: 10px; font-size: 0.92rem; font-weight: 600; cursor: pointer;
     }
-    .option-btn.active {
-      border-color: var(--primary); background: #f0fdf4; color: #14532d;
+    .option-btn.active { border-color: var(--primary); background: #f0fdf4; color: #14532d; }
+    .transfer-box {
+      margin-top: 10px;
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      display: none;
+    }
+    .transfer-box.show { display: block; }
+    .pickup-box {
+      margin-top: 10px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .pickup-box.show { display: block; }
+    .two-cols { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 520px) {
+      .two-cols { grid-template-columns: 1fr 1fr; }
     }
     .input-text {
       width: 100%; border: 1.5px solid #d1d5db; border-radius: 10px;
-      padding: 10px 12px; font-size: 0.95rem; margin-top: 8px;
+      padding: 10px 12px; font-size: 0.95rem;
     }
-    .error-msg { color: #b91c1c; font-size: 0.82rem; margin-top: 6px; display: none; }
-    .modal-submit {
-      width: 100%; margin-top: 16px; background: #25d366; color: #fff;
+    .error-msg { color: #b91c1c; font-size: 0.84rem; margin-top: 6px; display: none; }
+    .summary-total {
+      display: flex; justify-content: space-between; font-size: 1.12rem;
+      font-weight: 800; padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--border);
+    }
+    .btn-wa {
+      width: 100%; margin-top: 14px; background: #25d366; color: #fff;
       border: none; border-radius: 12px; padding: 14px; font-size: 1rem;
       font-weight: 700; cursor: pointer;
     }
+    .btn-secondary {
+      width: 100%; margin-top: 8px; background: #fff; color: var(--dark);
+      border: 1.5px solid #d1d5db; border-radius: 12px; padding: 11px;
+      font-size: 0.92rem; font-weight: 600; cursor: pointer;
+    }
+    .qr-box {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px dashed #cbd5e1;
+      text-align: center;
+    }
+    .qr-box img {
+      width: 184px; height: 184px; border-radius: 12px;
+      border: 1px solid var(--border); padding: 8px; background: #fff;
+      margin: 8px auto; display: block;
+    }
+    .qr-code-text { font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+    .empty-state { text-align: center; padding: 28px 12px; color: var(--muted); }
   </style>
 </head>
 <body>
 
   <header>
-    <h1>🏪 Micromercado Condominio</h1>
-    <p>Lun–Vie: 07:00 a 00:00 | Sáb–Dom: 07:00 a 02:00</p>
+    <div class="header-inner">
+      <div>
+        <h1>🏪 Micromercado Condominio</h1>
+        <p>Lun–Vie: 07:00 a 00:00 | Sáb–Dom: 07:00 a 02:00</p>
+      </div>
+      <div class="nav-actions">
+        <button class="nav-btn active" id="nav-catalog" onclick="showView('catalog')">Catálogo</button>
+        <button class="nav-btn" id="nav-cart" onclick="showView('cart')">Carrito (<span id="nav-count">0</span>)</button>
+      </div>
+    </div>
   </header>
 
-  <div class="container">
-    <div class="filters" id="filters"></div>
-    <div class="grid" id="catalog"></div>
-  </div>
+  <main class="container">
+    <!-- VISTA 1: CATÁLOGO -->
+    <section class="view active" id="view-catalog">
+      <div class="filters" id="filters"></div>
+      <div class="grid" id="catalog"></div>
+    </section>
 
-  <div class="footer-cart">
-    <div class="cart-total">
-      <span id="cart-count">0 productos</span>
-      <strong id="cart-total">$0</strong>
-    </div>
-    <button class="btn-wa" id="btn-checkout" disabled onclick="openCheckout()">
-      Continuar pedido
-    </button>
-  </div>
+    <!-- VISTA 2: PÁGINA DE CARRITO Y CHECKOUT -->
+    <section class="view" id="view-cart">
+      <div class="cart-layout">
+        <div class="panel">
+          <div class="order-badge" id="order-code-badge">Pedido_001</div>
+          <h2>Tu carrito de compras</h2>
+          <div id="cart-items"></div>
+          <div class="summary-total">
+            <span>Total a pagar</span>
+            <strong id="cart-page-total">$0</strong>
+          </div>
+          <button class="btn-secondary" onclick="showView('catalog')">← Seguir agregando productos</button>
+        </div>
 
-  <div class="modal-backdrop" id="modal" onclick="backdropClose(event)">
-    <div class="modal">
-      <div class="modal-head">
-        <h2>Detalle y confirmación</h2>
-        <button class="btn-close" onclick="closeCheckout()">×</button>
+        <div class="panel">
+          <h2>Detalles de la compra</h2>
+
+          <span class="field-label">Forma de pago</span>
+          <div class="option-group" id="payment-group">
+            <button type="button" class="option-btn active" data-val="Transferencia" onclick="selectPayment('Transferencia', this)">Transferencia</button>
+            <button type="button" class="option-btn" data-val="Efectivo" onclick="selectPayment('Efectivo', this)">Efectivo</button>
+          </div>
+
+          <div class="transfer-box show" id="transfer-box">
+            <strong>Datos para transferencia</strong><br />
+            RUT: 17.831.533-1<br />
+            Nombre: Nelson Alejandro Huerta Azocar<br />
+            Banco: Banco Estado<br />
+            Tipo de cuenta: Cuenta RUT<br />
+            N° de cuenta: 17831533
+          </div>
+
+          <span class="field-label">Entrega o retiro</span>
+          <div class="option-group" id="delivery-group">
+            <button type="button" class="option-btn active" data-val="Entrega a departamento" onclick="selectDelivery('Entrega a departamento', this)">Entrega a depto</button>
+            <button type="button" class="option-btn" data-val="Retiro" onclick="selectDelivery('Retiro', this)">Retiro</button>
+          </div>
+
+          <div id="delivery-fields">
+            <div class="two-cols">
+              <div>
+                <label class="field-label" for="edificio-input">Edificio</label>
+                <input class="input-text" id="edificio-input" type="text" placeholder="Ej: Edificio 8" oninput="updateQR()" />
+              </div>
+              <div>
+                <label class="field-label" for="depto-input">Departamento</label>
+                <input class="input-text" id="depto-input" type="text" placeholder="Ej: Departamento 32" oninput="updateQR()" />
+              </div>
+            </div>
+            <div class="error-msg" id="delivery-error">Completa Edificio y Departamento para la entrega.</div>
+          </div>
+
+          <div class="pickup-box" id="pickup-box">
+            <strong>Retiro en departamento:</strong> Edificio 8, Departamento 32.
+          </div>
+
+          <label class="field-label" for="cliente-input">Nombre o referencia de quien pide</label>
+          <input class="input-text" id="cliente-input" type="text" placeholder="Ej: Camila / Vecina piso 3" oninput="updateQR()" />
+
+          <label class="field-label" for="nota-input">Nota opcional</label>
+          <input class="input-text" id="nota-input" type="text" placeholder="Ej: vuelto de $10.000" />
+
+          <button class="btn-wa" id="btn-send-wa" onclick="sendWhatsApp()" disabled>
+            Confirmar y enviar por WhatsApp
+          </button>
+
+          <div class="qr-box">
+            <strong>QR de validación del pedido</strong>
+            <p style="font-size:0.82rem;color:var(--muted);margin-top:4px;">
+              Escanéalo para validar el código de pedido y los datos del comprador.
+            </p>
+            <img id="qr-img" alt="QR de validación de pedido" />
+            <div class="qr-code-text" id="qr-payload"></div>
+          </div>
+        </div>
       </div>
+    </section>
+  </main>
 
-      <div class="summary-list" id="summary-list"></div>
-
-      <span class="field-label">Forma de pago</span>
-      <div class="option-group" id="payment-group">
-        <button type="button" class="option-btn active" data-val="Transferencia" onclick="selectOption('payment', this)">Transferencia</button>
-        <button type="button" class="option-btn" data-val="Efectivo" onclick="selectOption('payment', this)">Efectivo</button>
+  <div class="footer-cart" id="footer-bar">
+    <div class="footer-inner">
+      <div class="cart-total">
+        <span id="cart-count">0 productos</span>
+        <strong id="cart-total">$0</strong>
       </div>
-
-      <span class="field-label">Tipo de entrega</span>
-      <div class="option-group" id="delivery-group">
-        <button type="button" class="option-btn active" data-val="Entrega a departamento" onclick="selectOption('delivery', this)">Entrega a depto</button>
-        <button type="button" class="option-btn" data-val="Retiro" onclick="selectOption('delivery', this)">Retiro</button>
-      </div>
-
-      <div id="depto-box">
-        <label class="field-label" for="depto-input">Edificio y departamento</label>
-        <input class="input-text" id="depto-input" type="text" placeholder="Ej: Edificio 8, departamento 32" />
-        <div class="error-msg" id="depto-error">Escribe el edificio y departamento para la entrega.</div>
-      </div>
-
-      <label class="field-label" for="nota-input">Nota opcional (ej: vuelto de $10.000)</label>
-      <input class="input-text" id="nota-input" type="text" placeholder="Opcional" />
-
-      <button class="modal-submit" onclick="sendWhatsApp()">Enviar pedido por WhatsApp</button>
+      <button class="btn-primary" id="btn-go-cart" disabled onclick="openCartPage()">
+        Ir al carrito
+      </button>
     </div>
   </div>
 
   <script>
     const WHATSAPP_NUMERO = "56994950735";
+    const ORDER_STORAGE_KEY = "micromercado_order_seq_v1";
 
     const PRODUCTOS = [
       { id: 1, cat: "Latas frías", nombre: "Coca-Cola Normal Lata 350 ml", desc: "Bien helada", precio: 1000 },
@@ -200,9 +356,39 @@
     let currentCat = "Todos";
     let paymentMethod = "Transferencia";
     let deliveryType = "Entrega a departamento";
+    let currentOrderCode = peekNextOrderCode();
     const categorias = ["Todos", ...new Set(PRODUCTOS.map(p => p.cat))];
 
     const formatCLP = (n) => "$" + n.toLocaleString("es-CL");
+
+    function peekNextOrderCode() {
+      const last = Number(localStorage.getItem(ORDER_STORAGE_KEY) || "0");
+      return "Pedido_" + String(last + 1).padStart(3, "0");
+    }
+
+    function consumeOrderCode() {
+      const last = Number(localStorage.getItem(ORDER_STORAGE_KEY) || "0");
+      const next = last + 1;
+      localStorage.setItem(ORDER_STORAGE_KEY, String(next));
+      currentOrderCode = "Pedido_" + String(next + 1).padStart(3, "0");
+      return "Pedido_" + String(next).padStart(3, "0");
+    }
+
+    function showView(viewName) {
+      const isCart = viewName === "cart";
+      document.getElementById("view-catalog").classList.toggle("active", !isCart);
+      document.getElementById("view-cart").classList.toggle("active", isCart);
+      document.getElementById("nav-catalog").classList.toggle("active", !isCart);
+      document.getElementById("nav-cart").classList.toggle("active", isCart);
+      document.getElementById("footer-bar").style.display = isCart ? "none" : "block";
+      if (isCart) renderCartPage();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function openCartPage() {
+      if (!getCartSummary().count) return;
+      showView("cart");
+    }
 
     function renderFilters() {
       const el = document.getElementById("filters");
@@ -240,7 +426,10 @@
       cart[id] = Math.max(0, (cart[id] || 0) + delta);
       if (cart[id] === 0) delete cart[id];
       renderCatalog();
-      updateFooter();
+      updateCounters();
+      if (document.getElementById("view-cart").classList.contains("active")) {
+        renderCartPage();
+      }
     }
 
     function getCartSummary() {
@@ -257,74 +446,120 @@
       return { count, total, items };
     }
 
-    function updateFooter() {
+    function updateCounters() {
       const { count, total } = getCartSummary();
+      document.getElementById("nav-count").textContent = count;
       document.getElementById("cart-count").textContent = `${count} ${count === 1 ? "producto" : "productos"}`;
       document.getElementById("cart-total").textContent = formatCLP(total);
-      document.getElementById("btn-checkout").disabled = count === 0;
+      document.getElementById("btn-go-cart").disabled = count === 0;
+      document.getElementById("btn-send-wa").disabled = count === 0;
     }
 
-    function openCheckout() {
-      const { items, total } = getCartSummary();
-      if (!items.length) return;
-      document.getElementById("summary-list").innerHTML =
-        items.map(i => `<div class="summary-row"><span>${i.q}x ${i.nombre}</span><strong>${formatCLP(i.sub)}</strong></div>`).join("") +
-        `<hr style="margin:8px 0;border:none;border-top:1px solid var(--border)">` +
-        `<div class="summary-row"><strong>Total</strong><strong>${formatCLP(total)}</strong></div>`;
-      document.getElementById("depto-error").style.display = "none";
-      document.getElementById("modal").classList.add("open");
-    }
-
-    function closeCheckout() {
-      document.getElementById("modal").classList.remove("open");
-    }
-
-    function backdropClose(e) {
-      if (e.target.id === "modal") closeCheckout();
-    }
-
-    function selectOption(kind, btn) {
-      const groupId = kind === "payment" ? "payment-group" : "delivery-group";
-      document.querySelectorAll(`#${groupId} .option-btn`).forEach(b => b.classList.remove("active"));
+    function selectPayment(val, btn) {
+      paymentMethod = val;
+      document.querySelectorAll("#payment-group .option-btn").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
-      const val = btn.dataset.val;
-      if (kind === "payment") {
-        paymentMethod = val;
+      document.getElementById("transfer-box").classList.toggle("show", val === "Transferencia");
+      updateQR();
+    }
+
+    function selectDelivery(val, btn) {
+      deliveryType = val;
+      document.querySelectorAll("#delivery-group .option-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const isPickup = val === "Retiro";
+      document.getElementById("delivery-fields").style.display = isPickup ? "none" : "block";
+      document.getElementById("pickup-box").classList.toggle("show", isPickup);
+      document.getElementById("delivery-error").style.display = "none";
+      updateQR();
+    }
+
+    function renderCartPage() {
+      const { items, total } = getCartSummary();
+      document.getElementById("order-code-badge").textContent = currentOrderCode;
+      document.getElementById("cart-page-total").textContent = formatCLP(total);
+
+      if (!items.length) {
+        document.getElementById("cart-items").innerHTML =
+          `<div class="empty-state">Tu carrito está vacío. Agrega productos desde el catálogo.</div>`;
       } else {
-        deliveryType = val;
-        document.getElementById("depto-box").style.display = val === "Retiro" ? "none" : "block";
-        document.getElementById("depto-error").style.display = "none";
+        document.getElementById("cart-items").innerHTML = items.map(i => `
+          <div class="cart-item">
+            <div>
+              <strong>${i.nombre}</strong><br />
+              <span style="font-size:0.84rem;color:var(--muted);">${formatCLP(i.precio)} c/u</span>
+            </div>
+            <div class="controls">
+              <button onclick="changeQty(${i.id}, -1)">−</button>
+              <span class="qty">${i.q}</span>
+              <button class="add" onclick="changeQty(${i.id}, 1)">+</button>
+            </div>
+          </div>
+        `).join("");
       }
+      updateCounters();
+      updateQR();
+    }
+
+    function buildValidationPayload() {
+      const { count, total } = getCartSummary();
+      const edificio = document.getElementById("edificio-input").value.trim() || "Sin indicar";
+      const depto = document.getElementById("depto-input").value.trim() || "Sin indicar";
+      const cliente = document.getElementById("cliente-input").value.trim() || "Vecino";
+      const entregaText = deliveryType === "Retiro"
+        ? "Retiro (Edificio 8, Departamento 32)"
+        : `${edificio}, ${depto}`;
+      return `MICROMERCADO|${currentOrderCode}|${cliente}|${entregaText}|${paymentMethod}|${count} items|${total}`;
+    }
+
+    function updateQR() {
+      const payload = buildValidationPayload();
+      document.getElementById("qr-payload").textContent = payload;
+      document.getElementById("qr-img").src =
+        `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(payload)}`;
     }
 
     function sendWhatsApp() {
       const { items, total } = getCartSummary();
       if (!items.length) return;
+
+      const edificio = document.getElementById("edificio-input").value.trim();
       const depto = document.getElementById("depto-input").value.trim();
+      const cliente = document.getElementById("cliente-input").value.trim();
       const nota = document.getElementById("nota-input").value.trim();
 
-      if (deliveryType === "Entrega a departamento" && !depto) {
-        document.getElementById("depto-error").style.display = "block";
+      if (deliveryType === "Entrega a departamento" && (!edificio || !depto)) {
+        document.getElementById("delivery-error").style.display = "block";
         return;
       }
+      document.getElementById("delivery-error").style.display = "none";
 
-      let msg = "Hola! Quiero hacer un pedido en el Micromercado:\n\n";
+      const code = consumeOrderCode();
+      let msg = `Hola! Pedido *${code}* en el Micromercado:\n\n`;
       items.forEach(i => {
         msg += `• ${i.q}x ${i.nombre} (${formatCLP(i.sub)})\n`;
       });
       msg += `\n*Total: ${formatCLP(total)}*\n`;
+      if (cliente) msg += `Cliente: ${cliente}\n`;
       msg += `Pago: ${paymentMethod}\n`;
+      if (paymentMethod === "Transferencia") {
+        msg += `Datos: 17.831.533-1 | Nelson Alejandro Huerta Azocar | Banco Estado | Cuenta RUT | 17831533\n`;
+      }
       msg += deliveryType === "Retiro"
-        ? "Entrega: Retiro\n"
-        : `Entrega: Departamento (${depto})\n`;
+        ? "Entrega: Retiro (Edificio 8, Departamento 32)\n"
+        : `Entrega: ${edificio}, ${depto}\n`;
       if (nota) msg += `Nota: ${nota}\n`;
+      msg += `Validación QR: ${buildValidationPayload().replace(currentOrderCode, code)}`;
 
       const url = `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(msg)}`;
       window.open(url, "_blank");
+      renderCartPage();
     }
 
     renderFilters();
     renderCatalog();
+    updateCounters();
+    updateQR();
   </script>
 </body>
 </html>
