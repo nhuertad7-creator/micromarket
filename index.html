@@ -125,9 +125,7 @@
       font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
       background: #fef2f2; color: #b91c1c;
     }
-    .stock-ok {
-      font-size: 0.72rem; font-weight: 600; color: var(--muted);
-    }
+    .stock-ok { font-size: 0.72rem; font-weight: 600; color: var(--muted); }
     .controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .controls button {
       width: 34px; height: 34px; border-radius: 50%; border: none;
@@ -226,13 +224,17 @@
       margin: 10px auto; display: block;
     }
     .qr-code-text { font-size: 0.8rem; color: var(--muted); word-break: break-all; }
-    .verify-banner {
+    .state-banner {
       margin-top: 10px; padding: 10px 12px; border-radius: 12px;
-      font-size: 0.88rem; font-weight: 600; background: #eff6ff; color: #1e3a8a;
-      border: 1px solid #bfdbfe;
+      font-size: 0.9rem; font-weight: 700; background: #fefce8; color: #854d0e;
+      border: 1px solid #fde047;
     }
-    .verify-banner.ok { background: #ecfdf5; color: #14532d; border-color: #bbf7d0; }
-    .verify-banner.warn { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+    .state-banner.delivered { background: #ecfdf5; color: #14532d; border-color: #bbf7d0; }
+    .admin-box {
+      margin-top: 12px; padding: 12px; border-radius: 12px;
+      background: #f3f4f6; border: 1px dashed #9ca3af; text-align: left;
+    }
+    .admin-title { font-size: 0.8rem; font-weight: 800; color: var(--dark); margin-bottom: 6px; text-transform: uppercase; }
     .meta-grid {
       display: grid; grid-template-columns: 1fr; gap: 8px;
       font-size: 0.92rem; margin-bottom: 14px;
@@ -242,6 +244,15 @@
     .meta-box span { display: block; font-size: 0.78rem; color: var(--muted); }
     .meta-box strong { font-size: 0.95rem; }
     .receipt-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .site-footer {
+      max-width: 1080px; margin: 24px auto 0; padding: 0 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.8rem; color: var(--muted);
+    }
+    .admin-link {
+      background: none; border: none; color: var(--muted); font-size: 0.8rem;
+      text-decoration: underline; cursor: pointer;
+    }
     .toast {
       position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%);
       background: var(--dark); color: #fff; padding: 10px 16px; border-radius: 999px;
@@ -366,6 +377,11 @@
     </section>
   </main>
 
+  <footer class="site-footer">
+    <span>Micromercado Condominio</span>
+    <button type="button" class="admin-link" id="admin-toggle-btn" onclick="toggleAdminMode()">Modo admin</button>
+  </footer>
+
   <div class="footer-cart" id="footer-bar">
     <div class="footer-inner">
       <div class="cart-total">
@@ -383,6 +399,7 @@
   <script>
     const WHATSAPP_NUMERO = "56994950735";
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzKjdxSAVUt4z3KOKVbG4lM4iDxPoWwLWmj80amcgL51AsFpVG6WYsibpaD9W5SNgWn/exec";
+    const ADMIN_PIN = "1234"; // Cámbialo por tu clave antes de publicar
     const ORDER_SEQ_KEY = "micromercado_order_seq_v1";
     const ORDER_HISTORY_KEY = "micromercado_orders_history_v1";
     const BUYER_PROFILE_KEY = "micromercado_buyer_profile_v1";
@@ -410,6 +427,7 @@
     let paymentMethod = "Transferencia";
     let deliveryType = "Entrega a departamento";
     let activeReceiptOrder = null;
+    let isAdmin = false;
     const categorias = ["Todos", ...new Set(PRODUCTOS.map(p => p.cat))];
 
     const formatCLP = (n) => "$" + Number(n || 0).toLocaleString("es-CL");
@@ -436,6 +454,25 @@
       el.classList.add("show");
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    function toggleAdminMode() {
+      if (isAdmin) {
+        isAdmin = false;
+        document.getElementById("admin-toggle-btn").textContent = "Modo admin";
+        showToast("Modo admin desactivado");
+        if (activeReceiptOrder) loadSavedOrder(activeReceiptOrder.code);
+        return;
+      }
+      const pin = prompt("Ingresa el PIN de administrador:");
+      if (pin === ADMIN_PIN) {
+        isAdmin = true;
+        document.getElementById("admin-toggle-btn").textContent = "Salir de admin";
+        showToast("Modo admin activado");
+        if (activeReceiptOrder) loadSavedOrder(activeReceiptOrder.code);
+      } else if (pin !== null) {
+        showToast("PIN incorrecto");
+      }
     }
 
     function updateStoreStatus() {
@@ -822,22 +859,32 @@
       const order = getOrdersHistory().find(o => o.code === code);
       if (!order) return;
       activeReceiptOrder = order;
+      const isDelivered = String(order.estado || "").toLowerCase() === "entregado";
       const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(order.qrPayload)}`;
       const itemsHtml = order.items.map(i =>
         `<div class="cart-item"><span>${i.q}x ${i.nombre}</span><strong>${formatCLP(i.sub)}</strong></div>`
       ).join("");
 
+      const adminControlsHtml = isAdmin ? `
+        <div class="admin-box">
+          <div class="admin-title">Controles de administrador</div>
+          <button type="button" class="btn-action green" onclick="verifyOrderLive('${order.code}', '${order.hash}', true)">Verificar en planilla (Sheets)</button>
+          <button type="button" class="btn-action dark" onclick="markOrderDelivered('${order.code}')">Marcar como Entregado</button>
+        </div>
+      ` : "";
+
       document.getElementById("receipt-content").innerHTML = `
         <div class="qr-hero">
           <div class="order-badge">${order.code} · Validación #${order.hash}</div>
           <h2 style="margin-bottom:4px;">QR principal de identificación</h2>
-          <p style="font-size:0.84rem;color:var(--muted);">Escanéalo para abrir la validación de este pedido.</p>
+          <p style="font-size:0.84rem;color:var(--muted);">Escanéalo para consultar el estado de este pedido.</p>
           <img id="receipt-qr-img" crossorigin="anonymous" src="${qrSrc}" alt="QR principal ${order.code}" />
           <div class="qr-code-text">${order.qrPayload}</div>
-          <div class="verify-banner" id="verify-banner">Estado local: ${order.estado || "Pendiente"}</div>
-          <button type="button" class="btn-action green" onclick="verifyOrderLive('${order.code}', '${order.hash}')">Verificar en planilla (Sheets)</button>
-          <button type="button" class="btn-action" onclick="markOrderDelivered('${order.code}')">Marcar como Entregado</button>
-          <button type="button" class="btn-action dark" onclick="copyValidationCode()">Copiar enlace / código de validación</button>
+          <div class="state-banner ${isDelivered ? "delivered" : ""}" id="state-banner">
+            Estado: ${order.estado || "Pendiente"}
+          </div>
+          ${adminControlsHtml}
+          <button type="button" class="btn-action dark" onclick="copyValidationCode()">Copiar enlace de validación</button>
           <button type="button" class="btn-action" onclick="downloadReceiptImage()">Descargar comprobante en imagen (PNG)</button>
           <button type="button" class="btn-secondary" onclick="repeatOrder('${order.code}')">Repetir este pedido</button>
         </div>
@@ -859,36 +906,35 @@
       `;
     }
 
-    async function verifyOrderLive(code, chk) {
-      const banner = document.getElementById("verify-banner");
+    async function verifyOrderLive(code, chk, notify) {
+      const banner = document.getElementById("state-banner");
       if (!APPS_SCRIPT_URL) return;
-      banner.className = "verify-banner";
-      banner.textContent = "Consultando planilla...";
       try {
         const url = `${APPS_SCRIPT_URL}?action=verify&code=${encodeURIComponent(code)}&chk=${encodeURIComponent(chk || "")}`;
         const res = await fetch(url);
         const data = await res.json();
         if (data && data.ok && data.found) {
-          const validText = data.hashValid ? "Hash válido" : "Hash no coincide";
-          banner.className = data.hashValid ? "verify-banner ok" : "verify-banner warn";
-          banner.textContent = `Sheets: ${data.code} · Estado: ${data.estado} · ${validText}`;
+          const isDelivered = String(data.estado || "").toLowerCase() === "entregado";
+          if (banner) {
+            banner.className = isDelivered ? "state-banner delivered" : "state-banner";
+            banner.textContent = `Estado: ${data.estado}`;
+          }
           const stored = getOrdersHistory().find(o => o.code === code);
           if (stored) {
             stored.estado = data.estado;
             saveOrderToHistory(stored);
           }
-        } else {
-          banner.className = "verify-banner warn";
-          banner.textContent = `Pedido ${code} no encontrado en la planilla.`;
+          if (notify) showToast(`Estado en Sheets: ${data.estado}`);
+        } else if (notify) {
+          showToast("Pedido no encontrado en planilla");
         }
       } catch (e) {
-        banner.className = "verify-banner warn";
-        banner.textContent = "No se pudo consultar la planilla en este momento.";
+        if (notify) showToast("No se pudo consultar la planilla");
       }
     }
 
     async function markOrderDelivered(code) {
-      if (!APPS_SCRIPT_URL) return;
+      if (!isAdmin || !APPS_SCRIPT_URL) return;
       try {
         const res = await fetch(APPS_SCRIPT_URL, {
           method: "POST",
@@ -898,13 +944,13 @@
         });
         const data = await res.json();
         if (data && data.ok) {
-          showToast(`${code} marcado como Entregado`);
           const stored = getOrdersHistory().find(o => o.code === code);
           if (stored) {
             stored.estado = "Entregado";
             saveOrderToHistory(stored);
           }
-          await verifyOrderLive(code, stored ? stored.hash : "");
+          loadSavedOrder(code);
+          showToast(`${code} marcado como Entregado`);
         } else {
           showToast((data && data.error) || "No se pudo actualizar");
         }
@@ -937,7 +983,7 @@
       ctx.fillText("Micromercado Condominio", 28, 42);
       ctx.font = "16px system-ui, sans-serif";
       ctx.fillStyle = "#d1d5db";
-      ctx.fillText(`${o.code}  ·  Validación #${o.hash}  ·  ${o.createdAt}`, 28, 68);
+      ctx.fillText(`${o.code}  ·  Estado: ${o.estado || "Pendiente"}  ·  ${o.createdAt}`, 28, 68);
 
       let y = 122;
       ctx.fillStyle = "#111827";
@@ -1007,15 +1053,15 @@
         showView("receipt");
         if (match) {
           renderReceiptSelector(pedido);
-          await verifyOrderLive(pedido, chk || match.hash);
+          await verifyOrderLive(pedido, chk || match.hash, false);
         } else {
           document.getElementById("receipt-content").innerHTML = `
             <div class="qr-hero">
               <div class="order-badge">${pedido}</div>
-              <div class="verify-banner" id="verify-banner">Consultando planilla...</div>
+              <div class="state-banner" id="state-banner">Consultando estado...</div>
             </div>
           `;
-          await verifyOrderLive(pedido, chk);
+          await verifyOrderLive(pedido, chk, false);
         }
       }
     }
