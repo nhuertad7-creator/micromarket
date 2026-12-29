@@ -21,7 +21,7 @@
       position: sticky; top: 0; z-index: 20;
     }
     .header-inner {
-      max-width: 980px; margin: 0 auto;
+      max-width: 1080px; margin: 0 auto;
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
     }
     .brand-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -39,37 +39,106 @@
     }
     .nav-btn.active { background: var(--primary); border-color: var(--primary); }
 
-    .container { max-width: 980px; margin: 0 auto; padding: 16px; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 16px; }
     .view { display: none; }
     .view.active { display: block; }
 
-    .search-input {
-      width: 100%; border: 1.5px solid #d1d5db; background: #fff; border-radius: 12px;
-      padding: 11px 14px; font-size: 0.95rem; margin-bottom: 10px;
+    /* Layout de catálogo con navegación lateral izquierda en escritorio */
+    .catalog-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
     }
-    .filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 14px; }
+    @media (min-width: 768px) {
+      .catalog-layout {
+        grid-template-columns: 220px 1fr;
+      }
+    }
+    .sidebar-title {
+      display: none;
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      padding: 0 4px;
+    }
+    .filters {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
     .filters button {
-      border: 1px solid #d1d5db; background: #fff; padding: 7px 14px;
+      border: 1px solid #d1d5db; background: #fff; padding: 8px 14px;
       border-radius: 999px; font-size: 0.86rem; white-space: nowrap; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .filters button.active { background: var(--dark); color: #fff; border-color: var(--dark); }
+    .cat-count {
+      font-size: 0.76rem; padding: 1px 7px; border-radius: 999px;
+      background: rgba(0,0,0,0.08);
+    }
+    .filters button.active .cat-count { background: rgba(255,255,255,0.18); }
+
+    @media (min-width: 768px) {
+      .sidebar-title { display: block; }
+      .catalog-sidebar {
+        position: sticky;
+        top: 96px;
+        background: var(--card);
+        border-radius: 16px;
+        padding: 12px;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      }
+      .filters {
+        flex-direction: column;
+        overflow-x: visible;
+        padding-bottom: 0;
+        gap: 6px;
+      }
+      .filters button {
+        border-radius: 12px;
+        padding: 10px 12px;
+        text-align: left;
+      }
+    }
+
+    .catalog-main { min-width: 0; }
+    .search-input {
+      width: 100%; border: 1.5px solid #d1d5db; background: #fff; border-radius: 12px;
+      padding: 11px 14px; font-size: 0.95rem; margin-bottom: 14px;
+    }
 
     .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
-    @media (min-width: 720px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 640px) { .grid { grid-template-columns: repeat(2, 1fr); } }
     .card {
-      background: var(--card); border-radius: 14px; padding: 14px 16px;
+      background: var(--card); border-radius: 14px; padding: 12px 14px;
       display: flex; justify-content: space-between; align-items: center; gap: 12px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }
-    .info h3 { font-size: 1rem; margin-bottom: 2px; }
-    .info span { font-size: 0.82rem; color: var(--muted); display: block; }
-    .price { font-weight: 700; color: var(--primary); margin-top: 6px; font-size: 0.98rem; }
-    .controls { display: flex; align-items: center; gap: 8px; }
+    .card-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .prod-thumb {
+      width: 62px; height: 62px; border-radius: 12px; object-fit: cover;
+      background: #f3f4f6; border: 1px solid var(--border); flex-shrink: 0;
+    }
+    .info h3 { font-size: 0.98rem; margin-bottom: 2px; }
+    .info span { font-size: 0.8rem; color: var(--muted); display: block; }
+    .price-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+    .price { font-weight: 700; color: var(--primary); font-size: 0.96rem; }
+    .stock-tag {
+      font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+      background: #fef2f2; color: #b91c1c;
+    }
+    .controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .controls button {
       width: 34px; height: 34px; border-radius: 50%; border: none;
       background: var(--bg); font-size: 1.15rem; font-weight: 700; cursor: pointer;
     }
     .controls button.add { background: var(--primary); color: #fff; }
+    .controls button:disabled { background: #d1d5db; color: #6b7280; cursor: not-allowed; }
     .qty { min-width: 20px; text-align: center; font-weight: 700; }
 
     .footer-cart {
@@ -78,7 +147,7 @@
       box-shadow: 0 -2px 10px rgba(0,0,0,0.08); z-index: 25;
     }
     .footer-inner {
-      max-width: 980px; margin: 0 auto;
+      max-width: 1080px; margin: 0 auto;
       display: flex; justify-content: space-between; align-items: center;
     }
     .cart-total span { font-size: 0.88rem; color: var(--muted); display: block; }
@@ -200,9 +269,17 @@
 
   <main class="container">
     <section class="view active" id="view-catalog">
-      <input class="search-input" id="search-input" type="search" placeholder="Buscar rápido: lata, fideos, pan, cloro..." oninput="renderCatalog()" />
-      <div class="filters" id="filters"></div>
-      <div class="grid" id="catalog"></div>
+      <div class="catalog-layout">
+        <aside class="catalog-sidebar">
+          <div class="sidebar-title">Categorías</div>
+          <div class="filters" id="filters"></div>
+        </aside>
+
+        <div class="catalog-main">
+          <input class="search-input" id="search-input" type="search" placeholder="Buscar rápido: lata, fideos, pan, cloro..." oninput="renderCatalog()" />
+          <div class="grid" id="catalog"></div>
+        </div>
+      </div>
     </section>
 
     <section class="view" id="view-cart">
@@ -301,26 +378,27 @@
 
   <script>
     const WHATSAPP_NUMERO = "56994950735";
+    const APPS_SCRIPT_URL = "";
     const ORDER_SEQ_KEY = "micromercado_order_seq_v1";
     const ORDER_HISTORY_KEY = "micromercado_orders_history_v1";
     const BUYER_PROFILE_KEY = "micromercado_buyer_profile_v1";
 
     const PRODUCTOS = [
-      { id: 1, cat: "Latas frías", nombre: "Coca-Cola Normal Lata 350 ml", desc: "Bien helada", precio: 1000 },
-      { id: 2, cat: "Latas frías", nombre: "Coca-Cola Zero Lata 350 ml", desc: "Bien helada", precio: 1000 },
-      { id: 3, cat: "Latas frías", nombre: "Sprite / Fanta Lata 350 ml", desc: "Consultar sabor", precio: 1000 },
-      { id: 4, cat: "Latas frías", nombre: "Agua Mineral 1.5 L", desc: "Con o sin gas", precio: 1100 },
-      { id: 5, cat: "Almuerzo", nombre: "Fideos 400 g", desc: "Tallarines / espirales", precio: 1000 },
-      { id: 6, cat: "Almuerzo", nombre: "Salsa de tomates 200 g", desc: "Sobre", precio: 650 },
-      { id: 7, cat: "Almuerzo", nombre: "Arroz 1 kg", desc: "Grado 2", precio: 1600 },
-      { id: 8, cat: "Almuerzo", nombre: "Aceite vegetal 900 ml", desc: "Botella", precio: 2100 },
-      { id: 9, cat: "Once y snacks", nombre: "Pan de molde", desc: "Blanco o integral", precio: 2200 },
-      { id: 10, cat: "Once y snacks", nombre: "Papas fritas / snack", desc: "Bolsa mediana", precio: 1500 },
-      { id: 11, cat: "Once y snacks", nombre: "Galletas", desc: "Dulces o saladas", precio: 800 },
-      { id: 12, cat: "Once y snacks", nombre: "Azúcar 1 kg", desc: "Bolsa", precio: 1400 },
-      { id: 13, cat: "Aseo", nombre: "Papel higiénico (pack 4)", desc: "Emergencia", precio: 2000 },
-      { id: 14, cat: "Aseo", nombre: "Lavalozas 500 ml", desc: "Botella", precio: 1500 },
-      { id: 15, cat: "Aseo", nombre: "Cloro 1 L", desc: "Botella", precio: 1000 },
+      { id: 1, cat: "Latas frías", nombre: "Coca-Cola Normal Lata 350 ml", desc: "Bien helada", precio: 1000, stock: 99, img: "img/coca-normal.jpg" },
+      { id: 2, cat: "Latas frías", nombre: "Coca-Cola Zero Lata 350 ml", desc: "Bien helada", precio: 1000, stock: 99, img: "img/coca-zero.jpg" },
+      { id: 3, cat: "Latas frías", nombre: "Sprite / Fanta Lata 350 ml", desc: "Consultar sabor", precio: 1000, stock: 99, img: "img/lata-sabor.jpg" },
+      { id: 4, cat: "Latas frías", nombre: "Agua Mineral 1.5 L", desc: "Con o sin gas", precio: 1100, stock: 99, img: "img/agua.jpg" },
+      { id: 5, cat: "Almuerzo", nombre: "Fideos 400 g", desc: "Tallarines / espirales", precio: 1000, stock: 99, img: "img/fideos.jpg" },
+      { id: 6, cat: "Almuerzo", nombre: "Salsa de tomates 200 g", desc: "Sobre", precio: 650, stock: 99, img: "img/salsa.jpg" },
+      { id: 7, cat: "Almuerzo", nombre: "Arroz 1 kg", desc: "Grado 2", precio: 1600, stock: 99, img: "img/arroz.jpg" },
+      { id: 8, cat: "Almuerzo", nombre: "Aceite vegetal 900 ml", desc: "Botella", precio: 2100, stock: 99, img: "img/aceite.jpg" },
+      { id: 9, cat: "Once y snacks", nombre: "Pan de molde", desc: "Blanco o integral", precio: 2200, stock: 99, img: "img/pan.jpg" },
+      { id: 10, cat: "Once y snacks", nombre: "Papas fritas / snack", desc: "Bolsa mediana", precio: 1500, stock: 99, img: "img/snacks.jpg" },
+      { id: 11, cat: "Once y snacks", nombre: "Galletas", desc: "Dulces o saladas", precio: 800, stock: 99, img: "img/galletas.jpg" },
+      { id: 12, cat: "Once y snacks", nombre: "Azúcar 1 kg", desc: "Bolsa", precio: 1400, stock: 99, img: "img/azucar.jpg" },
+      { id: 13, cat: "Aseo", nombre: "Papel higiénico (pack 4)", desc: "Emergencia", precio: 2000, stock: 99, img: "img/papel.jpg" },
+      { id: 14, cat: "Aseo", nombre: "Lavalozas 500 ml", desc: "Botella", precio: 1500, stock: 99, img: "img/lavalozas.jpg" },
+      { id: 15, cat: "Aseo", nombre: "Cloro 1 L", desc: "Botella", precio: 1000, stock: 99, img: "img/cloro.jpg" },
     ];
 
     const cart = {};
@@ -332,13 +410,16 @@
 
     const formatCLP = (n) => "$" + n.toLocaleString("es-CL");
 
+    function fallbackThumb(cat) {
+      const icons = { "Latas frías": "🥤", "Almuerzo": "🍝", "Once y snacks": "🍞", "Aseo": "🧴" };
+      const emoji = icons[cat] || "🛒";
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" rx="16" fill="#eef2f7"/><text x="60" y="74" font-size="48" text-anchor="middle">${emoji}</text></svg>`;
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+
     function storageGet(key, fallback) {
-      try {
-        const val = localStorage.getItem(key);
-        return val === null ? fallback : val;
-      } catch (e) {
-        return fallback;
-      }
+      try { const val = localStorage.getItem(key); return val === null ? fallback : val; }
+      catch (e) { return fallback; }
     }
 
     function storageSet(key, val) {
@@ -375,12 +456,11 @@
     }
 
     function saveBuyerProfile() {
-      const profile = {
+      storageSet(BUYER_PROFILE_KEY, JSON.stringify({
         edificio: document.getElementById("edificio-input").value.trim(),
         depto: document.getElementById("depto-input").value.trim(),
         cliente: document.getElementById("cliente-input").value.trim()
-      };
-      storageSet(BUYER_PROFILE_KEY, JSON.stringify(profile));
+      }));
     }
 
     function peekNextOrderCode() {
@@ -437,9 +517,13 @@
 
     function renderFilters() {
       const el = document.getElementById("filters");
-      el.innerHTML = categorias.map(c =>
-        `<button class="${c === currentCat ? "active" : ""}" onclick="setCat('${c}')">${c}</button>`
-      ).join("");
+      el.innerHTML = categorias.map(c => {
+        const count = c === "Todos" ? PRODUCTOS.length : PRODUCTOS.filter(p => p.cat === c).length;
+        return `<button class="${c === currentCat ? "active" : ""}" onclick="setCat('${c}')">
+          <span>${c}</span>
+          <span class="cat-count">${count}</span>
+        </button>`;
+      }).join("");
     }
 
     function setCat(cat) {
@@ -463,24 +547,36 @@
 
       document.getElementById("catalog").innerHTML = list.map(p => {
         const q = cart[p.id] || 0;
+        const out = Number(p.stock) <= 0;
+        const thumb = p.img || fallbackThumb(p.cat);
         return `
           <div class="card">
-            <div class="info">
-              <h3>${p.nombre}</h3>
-              <span>${p.cat} • ${p.desc}</span>
-              <div class="price">${formatCLP(p.precio)}</div>
+            <div class="card-left">
+              <img class="prod-thumb" src="${thumb}" alt="${p.nombre}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackThumb(p.cat)}';" />
+              <div class="info">
+                <h3>${p.nombre}</h3>
+                <span>${p.cat} • ${p.desc}</span>
+                <div class="price-row">
+                  <div class="price">${formatCLP(p.precio)}</div>
+                  ${out ? `<span class="stock-tag">Agotado</span>` : ""}
+                </div>
+              </div>
             </div>
             <div class="controls">
               ${q > 0 ? `<button onclick="changeQty(${p.id}, -1)">−</button><span class="qty">${q}</span>` : ""}
-              <button class="add" onclick="changeQty(${p.id}, 1)">+</button>
+              <button class="add" ${out ? "disabled" : ""} onclick="changeQty(${p.id}, 1)">+</button>
             </div>
           </div>`;
       }).join("");
     }
 
     function changeQty(id, delta) {
-      cart[id] = Math.max(0, (cart[id] || 0) + delta);
-      if (cart[id] === 0) delete cart[id];
+      const p = PRODUCTOS.find(item => item.id == id);
+      if (!p) return;
+      const maxStock = Number(p.stock ?? 99);
+      const next = Math.max(0, Math.min(maxStock, (cart[id] || 0) + delta));
+      if (next === 0) delete cart[id];
+      else cart[id] = next;
       renderCatalog();
       updateCounters();
       if (document.getElementById("view-cart").classList.contains("active")) renderCartPage();
@@ -545,8 +641,7 @@
     }
 
     function copyTransferData() {
-      const data = "17.831.533-1 | Nelson Alejandro Huerta Azocar | Banco Estado | Cuenta RUT | 17831533";
-      copyText(data, "Datos de transferencia copiados");
+      copyText("17.831.533-1 | Nelson Alejandro Huerta Azocar | Banco Estado | Cuenta RUT | 17831533", "Datos de transferencia copiados");
     }
 
     function renderCartPage() {
@@ -575,6 +670,11 @@
       updateCounters();
     }
 
+    function buildVerifyUrl(code, hash) {
+      const base = window.location.origin + window.location.pathname;
+      return `${base}?pedido=${encodeURIComponent(code)}&chk=${encodeURIComponent(hash)}`;
+    }
+
     function confirmAndSendWhatsApp() {
       const { items, total, count } = getCartSummary();
       if (!items.length) return;
@@ -597,7 +697,7 @@
         : `${edificio}, ${depto}`;
       const basePayload = `MICROMERCADO|${code}|${cliente}|${deliveryText}|${paymentMethod}|${count} items|${total}`;
       const hash = computeValidationHash(basePayload);
-      const qrPayload = `${basePayload}|CHK:${hash}`;
+      const qrPayload = buildVerifyUrl(code, hash);
 
       const orderRecord = {
         code,
@@ -614,6 +714,15 @@
       };
 
       saveOrderToHistory(orderRecord);
+
+      if (APPS_SCRIPT_URL) {
+        fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          redirect: "follow",
+          body: JSON.stringify(orderRecord)
+        }).catch(() => {});
+      }
 
       let msg = `Hola! Pedido *${code}* en el Micromercado:\n\n`;
       items.forEach(i => { msg += `• ${i.q}x ${i.nombre} (${formatCLP(i.sub)})\n`; });
@@ -635,6 +744,22 @@
       updateCounters();
       showView("receipt");
       renderReceiptSelector(code);
+    }
+
+    function repeatOrder(code) {
+      const order = getOrdersHistory().find(o => o.code === code);
+      if (!order) return;
+      Object.keys(cart).forEach(k => delete cart[k]);
+      order.items.forEach(i => {
+        const prod = PRODUCTOS.find(p => p.id == i.id);
+        if (prod && Number(prod.stock) > 0) {
+          cart[i.id] = Math.min(i.q, Number(prod.stock));
+        }
+      });
+      renderCatalog();
+      updateCounters();
+      showToast("Pedido cargado al carrito");
+      showView("cart");
     }
 
     function renderReceiptSelector(selectedCode) {
@@ -666,11 +791,12 @@
         <div class="qr-hero">
           <div class="order-badge">${order.code} · Validación #${order.hash}</div>
           <h2 style="margin-bottom:4px;">QR principal de identificación</h2>
-          <p style="font-size:0.84rem;color:var(--muted);">Muestra o escanea este código para validar quién realizó el pedido.</p>
+          <p style="font-size:0.84rem;color:var(--muted);">Escanéalo para abrir la validación de este pedido.</p>
           <img id="receipt-qr-img" crossorigin="anonymous" src="${qrSrc}" alt="QR principal ${order.code}" />
           <div class="qr-code-text">${order.qrPayload}</div>
-          <button type="button" class="btn-action dark" onclick="copyValidationCode()">Copiar código de validación</button>
+          <button type="button" class="btn-action dark" onclick="copyValidationCode()">Copiar enlace / código de validación</button>
           <button type="button" class="btn-action" onclick="downloadReceiptImage()">Descargar comprobante en imagen (PNG)</button>
+          <button type="button" class="btn-secondary" onclick="repeatOrder('${order.code}')">Repetir este pedido</button>
         </div>
 
         <div class="meta-grid">
@@ -692,7 +818,7 @@
 
     function copyValidationCode() {
       if (!activeReceiptOrder) return;
-      copyText(activeReceiptOrder.qrPayload, "Código de validación copiado");
+      copyText(activeReceiptOrder.qrPayload, "Enlace de validación copiado");
     }
 
     function downloadReceiptImage() {
@@ -753,11 +879,50 @@
       showToast("Comprobante PNG descargado");
     }
 
+    async function syncCatalogFromSheet() {
+      if (!APPS_SCRIPT_URL) return;
+      try {
+        const res = await fetch(APPS_SCRIPT_URL);
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.products)) {
+          data.products.forEach(remote => {
+            const local = PRODUCTOS.find(p => p.id === Number(remote.id));
+            if (local) {
+              local.precio = Number(remote.precio);
+              local.stock = Number(remote.stock);
+              if (remote.nombre) local.nombre = remote.nombre;
+              if (remote.desc) local.desc = remote.desc;
+              if (remote.cat) local.cat = remote.cat;
+            }
+          });
+          renderFilters();
+          renderCatalog();
+        }
+      } catch (e) {}
+    }
+
+    function checkQueryReceipt() {
+      const params = new URLSearchParams(window.location.search);
+      const pedido = params.get("pedido");
+      if (pedido) {
+        const match = getOrdersHistory().find(o => o.code === pedido);
+        showView("receipt");
+        if (match) {
+          renderReceiptSelector(pedido);
+        } else {
+          document.getElementById("receipt-content").innerHTML =
+            `<div class="empty-state">Pedido escaneado: <strong>${pedido}</strong>. Conecta tu URL de Apps Script para verificarlo en vivo.</div>`;
+        }
+      }
+    }
+
     updateStoreStatus();
     loadBuyerProfile();
     renderFilters();
     renderCatalog();
     updateCounters();
+    syncCatalogFromSheet();
+    checkQueryReceipt();
     setInterval(updateStoreStatus, 60000);
   </script>
 </body>
