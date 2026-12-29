@@ -43,7 +43,6 @@
     .view { display: none; }
     .view.active { display: block; }
 
-    /* Layout de catálogo con navegación lateral izquierda en escritorio */
     .catalog-layout {
       display: grid;
       grid-template-columns: 1fr;
@@ -51,9 +50,7 @@
       align-items: start;
     }
     @media (min-width: 768px) {
-      .catalog-layout {
-        grid-template-columns: 220px 1fr;
-      }
+      .catalog-layout { grid-template-columns: 220px 1fr; }
     }
     .sidebar-title {
       display: none;
@@ -99,11 +96,7 @@
         padding-bottom: 0;
         gap: 6px;
       }
-      .filters button {
-        border-radius: 12px;
-        padding: 10px 12px;
-        text-align: left;
-      }
+      .filters button { border-radius: 12px; padding: 10px 12px; text-align: left; }
     }
 
     .catalog-main { min-width: 0; }
@@ -131,6 +124,9 @@
     .stock-tag {
       font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
       background: #fef2f2; color: #b91c1c;
+    }
+    .stock-ok {
+      font-size: 0.72rem; font-weight: 600; color: var(--muted);
     }
     .controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .controls button {
@@ -214,6 +210,7 @@
       font-size: 0.92rem; font-weight: 600; cursor: pointer;
     }
     .btn-action.dark { background: var(--dark); color: #fff; border-color: var(--dark); }
+    .btn-action.green { background: var(--primary); color: #fff; border-color: var(--primary); }
 
     .receipt-card {
       max-width: 640px; margin: 0 auto; background: var(--card);
@@ -229,6 +226,13 @@
       margin: 10px auto; display: block;
     }
     .qr-code-text { font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+    .verify-banner {
+      margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+      font-size: 0.88rem; font-weight: 600; background: #eff6ff; color: #1e3a8a;
+      border: 1px solid #bfdbfe;
+    }
+    .verify-banner.ok { background: #ecfdf5; color: #14532d; border-color: #bbf7d0; }
+    .verify-banner.warn { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
     .meta-grid {
       display: grid; grid-template-columns: 1fr; gap: 8px;
       font-size: 0.92rem; margin-bottom: 14px;
@@ -378,7 +382,7 @@
 
   <script>
     const WHATSAPP_NUMERO = "56994950735";
-    const APPS_SCRIPT_URL = "";
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzKjdxSAVUt4z3KOKVbG4lM4iDxPoWwLWmj80amcgL51AsFpVG6WYsibpaD9W5SNgWn/exec";
     const ORDER_SEQ_KEY = "micromercado_order_seq_v1";
     const ORDER_HISTORY_KEY = "micromercado_orders_history_v1";
     const BUYER_PROFILE_KEY = "micromercado_buyer_profile_v1";
@@ -408,7 +412,7 @@
     let activeReceiptOrder = null;
     const categorias = ["Todos", ...new Set(PRODUCTOS.map(p => p.cat))];
 
-    const formatCLP = (n) => "$" + n.toLocaleString("es-CL");
+    const formatCLP = (n) => "$" + Number(n || 0).toLocaleString("es-CL");
 
     function fallbackThumb(cat) {
       const icons = { "Latas frías": "🥤", "Almuerzo": "🍝", "Once y snacks": "🍞", "Aseo": "🧴" };
@@ -431,7 +435,7 @@
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2400);
     }
 
     function updateStoreStatus() {
@@ -492,7 +496,7 @@
     function saveOrderToHistory(order) {
       const history = getOrdersHistory().filter(o => o.code !== order.code);
       history.unshift(order);
-      storageSet(ORDER_HISTORY_KEY, JSON.stringify(history.slice(0, 20)));
+      storageSet(ORDER_HISTORY_KEY, JSON.stringify(history.slice(0, 30)));
     }
 
     function showView(viewName) {
@@ -547,7 +551,8 @@
 
       document.getElementById("catalog").innerHTML = list.map(p => {
         const q = cart[p.id] || 0;
-        const out = Number(p.stock) <= 0;
+        const stock = Number(p.stock ?? 99);
+        const out = stock <= 0;
         const thumb = p.img || fallbackThumb(p.cat);
         return `
           <div class="card">
@@ -558,13 +563,13 @@
                 <span>${p.cat} • ${p.desc}</span>
                 <div class="price-row">
                   <div class="price">${formatCLP(p.precio)}</div>
-                  ${out ? `<span class="stock-tag">Agotado</span>` : ""}
+                  ${out ? `<span class="stock-tag">Agotado</span>` : `<span class="stock-ok">Stock: ${stock}</span>`}
                 </div>
               </div>
             </div>
             <div class="controls">
               ${q > 0 ? `<button onclick="changeQty(${p.id}, -1)">−</button><span class="qty">${q}</span>` : ""}
-              <button class="add" ${out ? "disabled" : ""} onclick="changeQty(${p.id}, 1)">+</button>
+              <button class="add" ${out || q >= stock ? "disabled" : ""} onclick="changeQty(${p.id}, 1)">+</button>
             </div>
           </div>`;
       }).join("");
@@ -675,7 +680,7 @@
       return `${base}?pedido=${encodeURIComponent(code)}&chk=${encodeURIComponent(hash)}`;
     }
 
-    function confirmAndSendWhatsApp() {
+    async function confirmAndSendWhatsApp() {
       const { items, total, count } = getCartSummary();
       if (!items.length) return;
 
@@ -691,14 +696,55 @@
       document.getElementById("delivery-error").style.display = "none";
       saveBuyerProfile();
 
-      const code = consumeOrderCode();
+      const btn = document.getElementById("btn-send-wa");
+      const prevText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Reservando stock y registrando...";
+
       const deliveryText = deliveryType === "Retiro"
         ? "Retiro (Edificio 8, Departamento 32)"
         : `${edificio}, ${depto}`;
-      const basePayload = `MICROMERCADO|${code}|${cliente}|${deliveryText}|${paymentMethod}|${count} items|${total}`;
-      const hash = computeValidationHash(basePayload);
-      const qrPayload = buildVerifyUrl(code, hash);
 
+      let code = peekNextOrderCode();
+      const draftPayload = `MICROMERCADO|${cliente}|${deliveryText}|${paymentMethod}|${count} items|${total}`;
+      const hash = computeValidationHash(draftPayload);
+
+      const payloadToSend = {
+        cliente,
+        deliveryText,
+        paymentMethod,
+        nota,
+        items,
+        total,
+        hash
+      };
+
+      if (APPS_SCRIPT_URL) {
+        try {
+          const res = await fetch(APPS_SCRIPT_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            redirect: "follow",
+            body: JSON.stringify(payloadToSend)
+          });
+          const data = await res.json();
+          if (!data || !data.ok) {
+            showToast((data && data.error) || "No se pudo reservar el stock");
+            await syncCatalogFromSheet();
+            btn.disabled = false;
+            btn.textContent = prevText;
+            return;
+          }
+          if (data.code) code = data.code;
+        } catch (e) {
+          code = consumeOrderCode();
+          showToast("Sin conexión con planilla: se usó correlativo local");
+        }
+      } else {
+        code = consumeOrderCode();
+      }
+
+      const qrPayload = buildVerifyUrl(code, hash);
       const orderRecord = {
         code,
         createdAt: new Date().toLocaleString("es-CL"),
@@ -710,19 +756,11 @@
         items,
         total,
         hash,
-        qrPayload
+        qrPayload,
+        estado: "Pendiente"
       };
 
       saveOrderToHistory(orderRecord);
-
-      if (APPS_SCRIPT_URL) {
-        fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          redirect: "follow",
-          body: JSON.stringify(orderRecord)
-        }).catch(() => {});
-      }
 
       let msg = `Hola! Pedido *${code}* en el Micromercado:\n\n`;
       items.forEach(i => { msg += `• ${i.q}x ${i.nombre} (${formatCLP(i.sub)})\n`; });
@@ -740,8 +778,10 @@
 
       Object.keys(cart).forEach(k => delete cart[k]);
       document.getElementById("nota-input").value = "";
+      await syncCatalogFromSheet();
       renderCatalog();
       updateCounters();
+      btn.textContent = prevText;
       showView("receipt");
       renderReceiptSelector(code);
     }
@@ -794,6 +834,9 @@
           <p style="font-size:0.84rem;color:var(--muted);">Escanéalo para abrir la validación de este pedido.</p>
           <img id="receipt-qr-img" crossorigin="anonymous" src="${qrSrc}" alt="QR principal ${order.code}" />
           <div class="qr-code-text">${order.qrPayload}</div>
+          <div class="verify-banner" id="verify-banner">Estado local: ${order.estado || "Pendiente"}</div>
+          <button type="button" class="btn-action green" onclick="verifyOrderLive('${order.code}', '${order.hash}')">Verificar en planilla (Sheets)</button>
+          <button type="button" class="btn-action" onclick="markOrderDelivered('${order.code}')">Marcar como Entregado</button>
           <button type="button" class="btn-action dark" onclick="copyValidationCode()">Copiar enlace / código de validación</button>
           <button type="button" class="btn-action" onclick="downloadReceiptImage()">Descargar comprobante en imagen (PNG)</button>
           <button type="button" class="btn-secondary" onclick="repeatOrder('${order.code}')">Repetir este pedido</button>
@@ -814,6 +857,60 @@
           <strong>${formatCLP(order.total)}</strong>
         </div>
       `;
+    }
+
+    async function verifyOrderLive(code, chk) {
+      const banner = document.getElementById("verify-banner");
+      if (!APPS_SCRIPT_URL) return;
+      banner.className = "verify-banner";
+      banner.textContent = "Consultando planilla...";
+      try {
+        const url = `${APPS_SCRIPT_URL}?action=verify&code=${encodeURIComponent(code)}&chk=${encodeURIComponent(chk || "")}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && data.ok && data.found) {
+          const validText = data.hashValid ? "Hash válido" : "Hash no coincide";
+          banner.className = data.hashValid ? "verify-banner ok" : "verify-banner warn";
+          banner.textContent = `Sheets: ${data.code} · Estado: ${data.estado} · ${validText}`;
+          const stored = getOrdersHistory().find(o => o.code === code);
+          if (stored) {
+            stored.estado = data.estado;
+            saveOrderToHistory(stored);
+          }
+        } else {
+          banner.className = "verify-banner warn";
+          banner.textContent = `Pedido ${code} no encontrado en la planilla.`;
+        }
+      } catch (e) {
+        banner.className = "verify-banner warn";
+        banner.textContent = "No se pudo consultar la planilla en este momento.";
+      }
+    }
+
+    async function markOrderDelivered(code) {
+      if (!APPS_SCRIPT_URL) return;
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          redirect: "follow",
+          body: JSON.stringify({ action: "status", code, estado: "Entregado" })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          showToast(`${code} marcado como Entregado`);
+          const stored = getOrdersHistory().find(o => o.code === code);
+          if (stored) {
+            stored.estado = "Entregado";
+            saveOrderToHistory(stored);
+          }
+          await verifyOrderLive(code, stored ? stored.hash : "");
+        } else {
+          showToast((data && data.error) || "No se pudo actualizar");
+        }
+      } catch (e) {
+        showToast("Error al actualizar estado");
+      }
     }
 
     function copyValidationCode() {
@@ -901,17 +998,24 @@
       } catch (e) {}
     }
 
-    function checkQueryReceipt() {
+    async function checkQueryReceipt() {
       const params = new URLSearchParams(window.location.search);
       const pedido = params.get("pedido");
+      const chk = params.get("chk") || "";
       if (pedido) {
         const match = getOrdersHistory().find(o => o.code === pedido);
         showView("receipt");
         if (match) {
           renderReceiptSelector(pedido);
+          await verifyOrderLive(pedido, chk || match.hash);
         } else {
-          document.getElementById("receipt-content").innerHTML =
-            `<div class="empty-state">Pedido escaneado: <strong>${pedido}</strong>. Conecta tu URL de Apps Script para verificarlo en vivo.</div>`;
+          document.getElementById("receipt-content").innerHTML = `
+            <div class="qr-hero">
+              <div class="order-badge">${pedido}</div>
+              <div class="verify-banner" id="verify-banner">Consultando planilla...</div>
+            </div>
+          `;
+          await verifyOrderLive(pedido, chk);
         }
       }
     }
