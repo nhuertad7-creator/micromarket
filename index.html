@@ -253,6 +253,11 @@
       background: none; border: none; color: var(--muted); font-size: 0.8rem;
       text-decoration: underline; cursor: pointer;
     }
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(17,24,39,0.55);
+      z-index: 40; padding: 16px; align-items: center; justify-content: center;
+    }
+    .modal-backdrop.show { display: flex; }
     .toast {
       position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%);
       background: var(--dark); color: #fff; padding: 10px 16px; border-radius: 999px;
@@ -394,17 +399,54 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="add-product-modal">
+    <div class="panel" style="width:100%;max-width:460px;">
+      <h2>Nuevo producto</h2>
+      <label class="field-label" for="np-cat">Categoría</label>
+      <input class="input-text" id="np-cat" type="text" list="np-cat-list" placeholder="Ej: Latas frías" />
+      <datalist id="np-cat-list">
+        <option value="Latas frías"></option>
+        <option value="Almuerzo"></option>
+        <option value="Once y snacks"></option>
+        <option value="Aseo"></option>
+      </datalist>
+
+      <label class="field-label" for="np-nombre">Nombre</label>
+      <input class="input-text" id="np-nombre" type="text" placeholder="Ej: Bebida 1.5 L" />
+
+      <label class="field-label" for="np-desc">Descripción</label>
+      <input class="input-text" id="np-desc" type="text" placeholder="Ej: Retornable" />
+
+      <div class="two-cols">
+        <div>
+          <label class="field-label" for="np-precio">Precio (CLP)</label>
+          <input class="input-text" id="np-precio" type="number" min="1" step="1" placeholder="1800" />
+        </div>
+        <div>
+          <label class="field-label" for="np-stock">Stock inicial</label>
+          <input class="input-text" id="np-stock" type="number" min="0" step="1" value="10" />
+        </div>
+      </div>
+
+      <label class="field-label" for="np-img">Ruta o URL de imagen (opcional)</label>
+      <input class="input-text" id="np-img" type="text" placeholder="img/bebida.jpg" />
+
+      <button type="button" class="btn-action green" id="np-save-btn" onclick="submitNewProduct()">Guardar en planilla</button>
+      <button type="button" class="btn-secondary" onclick="closeAddProductModal()">Cancelar</button>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
     const WHATSAPP_NUMERO = "56994950735";
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxsxwdAAjne4jU87ZpRyNW4VSXW8HCskSZzYmpBWb7wdW4kXS1Z0CeZby-QWjRQ_1-y/exec";
-    const ADMIN_PIN = "1234"; // Cámbialo por tu clave antes de publicar
+    const ADMIN_PIN = "1234";
     const ORDER_SEQ_KEY = "micromercado_order_seq_v1";
     const ORDER_HISTORY_KEY = "micromercado_orders_history_v1";
     const BUYER_PROFILE_KEY = "micromercado_buyer_profile_v1";
 
-    const PRODUCTOS = [
+    let PRODUCTOS = [
       { id: 1, cat: "Latas frías", nombre: "Coca-Cola Normal Lata 350 ml", desc: "Bien helada", precio: 1000, stock: 99, activo: true, img: "img/coca-normal.jpg" },
       { id: 2, cat: "Latas frías", nombre: "Coca-Cola Zero Lata 350 ml", desc: "Bien helada", precio: 1000, stock: 99, activo: true, img: "img/coca-zero.jpg" },
       { id: 3, cat: "Latas frías", nombre: "Sprite / Fanta Lata 350 ml", desc: "Consultar sabor", precio: 1000, stock: 99, activo: true, img: "img/lata-sabor.jpg" },
@@ -458,6 +500,7 @@
     function toggleAdminMode() {
       if (isAdmin) {
         isAdmin = false;
+        closeAddProductModal();
         document.getElementById("admin-toggle-btn").textContent = "Modo admin";
         showToast("Modo admin desactivado");
         renderFilters();
@@ -478,9 +521,50 @@
       }
     }
 
+    function openAddProductModal() {
+      if (!isAdmin) return;
+      document.getElementById("add-product-modal").classList.add("show");
+    }
+
+    function closeAddProductModal() {
+      document.getElementById("add-product-modal").classList.remove("show");
+    }
+
+    async function syncProductsFromSheet() {
+      if (!APPS_SCRIPT_URL) return;
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, { redirect: "follow" });
+        const data = await res.json();
+        if (!data || !data.ok || !Array.isArray(data.products) || !data.products.length) return;
+
+        PRODUCTOS = data.products.map(p => ({
+          id: Number(p.id),
+          cat: String(p.cat || "General"),
+          nombre: String(p.nombre || ""),
+          desc: String(p.desc || ""),
+          precio: Number(p.precio || 0),
+          stock: Number(p.stock ?? 0),
+          activo: p.activo !== false,
+          img: String(p.img || "")
+        }));
+
+        for (const id of Object.keys(cart)) {
+          const prod = PRODUCTOS.find(p => Number(p.id) === Number(id));
+          if (!prod || prod.activo === false || prod.stock <= 0) delete cart[id];
+          else if (cart[id] > prod.stock) cart[id] = prod.stock;
+        }
+
+        renderFilters();
+        renderCatalog();
+        updateCounters();
+      } catch (e) {
+        // Si falla la red, mantiene el catálogo actual
+      }
+    }
+
     async function toggleProduct(id, nextActivo) {
       if (!isAdmin || !APPS_SCRIPT_URL) return;
-      const local = PRODUCTOS.find(p => p.id === Number(id));
+      const local = PRODUCTOS.find(p => Number(p.id) === Number(id));
       if (!local) return;
 
       showToast(nextActivo ? "Activando..." : "Desactivando...");
@@ -493,17 +577,59 @@
         });
         const data = await res.json();
         if (data && data.ok) {
-          local.activo = nextActivo;
+          local.activo = Boolean(nextActivo);
           if (!nextActivo && cart[id]) delete cart[id];
-          renderFilters();
-          renderCatalog();
-          updateCounters();
+          await syncProductsFromSheet();
           showToast(nextActivo ? "Producto activado" : "Producto ocultado del catálogo");
         } else {
           showToast((data && data.error) || "No se pudo cambiar el estado");
         }
       } catch (e) {
         showToast("Error de conexión con la planilla");
+      }
+    }
+
+    async function submitNewProduct() {
+      if (!isAdmin || !APPS_SCRIPT_URL) return;
+      const nombre = document.getElementById("np-nombre").value.trim();
+      const cat = document.getElementById("np-cat").value.trim() || "General";
+      const desc = document.getElementById("np-desc").value.trim();
+      const precio = Number(document.getElementById("np-precio").value);
+      const stock = Number(document.getElementById("np-stock").value || 0);
+      const img = document.getElementById("np-img").value.trim();
+
+      if (!nombre || !precio || precio <= 0) {
+        showToast("Ingresa nombre y precio válido");
+        return;
+      }
+
+      const btn = document.getElementById("np-save-btn");
+      btn.disabled = true;
+      showToast("Guardando producto...");
+
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          redirect: "follow",
+          body: JSON.stringify({ action: "addProduct", cat, nombre, desc, precio, stock, activo: true, img })
+        });
+        const data = await res.json();
+        if (data && data.ok && data.product) {
+          closeAddProductModal();
+          ["np-nombre", "np-desc", "np-precio", "np-img"].forEach(id => {
+            document.getElementById(id).value = "";
+          });
+          document.getElementById("np-stock").value = "10";
+          await syncProductsFromSheet();
+          showToast("Producto agregado a la planilla");
+        } else {
+          showToast((data && data.error) || "No se pudo guardar el producto");
+        }
+      } catch (e) {
+        showToast("Error de conexión al guardar");
+      } finally {
+        btn.disabled = false;
       }
     }
 
@@ -595,7 +721,7 @@
       const el = document.getElementById("filters");
       el.innerHTML = categorias.map(c => {
         const count = c === "Todos" ? visibles.length : visibles.filter(p => p.cat === c).length;
-        return `<button class="${c === currentCat ? "active" : ""}" onclick="setCat('${c}')">
+        return `<button class="${c === currentCat ? "active" : ""}" onclick="setCat('${c.replace(/'/g, "\\'")}')">
           <span>${c}</span>
           <span class="cat-count">${count}</span>
         </button>`;
@@ -618,14 +744,20 @@
         return matchCat && matchSearch;
       });
 
+      const adminToolbar = isAdmin
+        ? `<div style="grid-column:1/-1;display:flex;justify-content:flex-end;margin-bottom:4px;">
+             <button type="button" class="btn-primary" style="padding:9px 14px;font-size:0.88rem;" onclick="openAddProductModal()">+ Nuevo producto</button>
+           </div>`
+        : "";
+
       if (!list.length) {
-        document.getElementById("catalog").innerHTML = `<div class="empty-state">No encontramos productos con ese filtro.</div>`;
+        document.getElementById("catalog").innerHTML = adminToolbar + `<div class="empty-state" style="grid-column:1/-1;">No encontramos productos con ese filtro.</div>`;
         return;
       }
 
-      document.getElementById("catalog").innerHTML = list.map(p => {
+      document.getElementById("catalog").innerHTML = adminToolbar + list.map(p => {
         const q = cart[p.id] || 0;
-        const stock = Number(p.stock ?? 99);
+        const stock = Number(p.stock ?? 0);
         const out = stock <= 0;
         const isActive = p.activo !== false;
         const thumb = p.img || fallbackThumb(p.cat);
@@ -657,9 +789,9 @@
     }
 
     function changeQty(id, delta) {
-      const p = PRODUCTOS.find(item => item.id == id);
-      if (!p) return;
-      const maxStock = Number(p.stock ?? 99);
+      const p = PRODUCTOS.find(item => Number(item.id) === Number(id));
+      if (!p || p.activo === false) return;
+      const maxStock = Number(p.stock ?? 0);
       const next = Math.max(0, Math.min(maxStock, (cart[id] || 0) + delta));
       if (next === 0) delete cart[id];
       else cart[id] = next;
@@ -672,7 +804,7 @@
       let count = 0, total = 0;
       const items = [];
       for (const [id, q] of Object.entries(cart)) {
-        const p = PRODUCTOS.find(item => item.id == id);
+        const p = PRODUCTOS.find(item => Number(item.id) === Number(id));
         if (!p) continue;
         const sub = p.precio * q;
         count += q;
@@ -708,408 +840,177 @@
       document.getElementById("delivery-error").style.display = "none";
     }
 
-    function copyText(text, toastMsg) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast(toastMsg)).catch(() => fallbackCopy(text, toastMsg));
-      } else {
-        fallbackCopy(text, toastMsg);
-      }
-    }
-
-    function fallbackCopy(text, toastMsg) {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-      showToast(toastMsg);
-    }
-
     function copyTransferData() {
-      copyText("17.831.533-1 | Nelson Alejandro Huerta Azocar | Banco Estado | Cuenta RUT | 17831533", "Datos de transferencia copiados");
+      const txt = "RUT: 17.831.533-1 | Nombre: Nelson Alejandro Huerta Azocar | Banco Estado Cuenta RUT 17831533";
+      navigator.clipboard?.writeText(txt).then(() => showToast("Datos copiados"));
     }
 
     function renderCartPage() {
-      const { items, total } = getCartSummary();
+      const { total, items } = getCartSummary();
       document.getElementById("order-code-badge").textContent = peekNextOrderCode();
       document.getElementById("cart-page-total").textContent = formatCLP(total);
+      document.getElementById("btn-send-wa").disabled = items.length === 0;
 
       if (!items.length) {
-        document.getElementById("cart-items").innerHTML =
-          `<div class="empty-state">Tu carrito está vacío. Agrega productos desde el catálogo.</div>`;
-      } else {
-        document.getElementById("cart-items").innerHTML = items.map(i => `
-          <div class="cart-item">
-            <div>
-              <strong>${i.nombre}</strong><br />
-              <span style="font-size:0.84rem;color:var(--muted);">${formatCLP(i.precio)} c/u</span>
-            </div>
-            <div class="controls">
-              <button onclick="changeQty(${i.id}, -1)">−</button>
-              <span class="qty">${i.q}</span>
-              <button class="add" onclick="changeQty(${i.id}, 1)">+</button>
-            </div>
-          </div>
-        `).join("");
+        document.getElementById("cart-items").innerHTML = `<div class="empty-state">Tu carrito está vacío.</div>`;
+        return;
       }
-      updateCounters();
+
+      document.getElementById("cart-items").innerHTML = items.map(it => `
+        <div class="cart-item">
+          <div>
+            <strong>${it.nombre}</strong>
+            <div style="font-size:0.84rem;color:var(--muted);">${formatCLP(it.precio)} c/u</div>
+          </div>
+          <div class="controls">
+            <button onclick="changeQty(${it.id}, -1)">−</button>
+            <span class="qty">${it.q}</span>
+            <button class="add" onclick="changeQty(${it.id}, 1)">+</button>
+          </div>
+        </div>
+      `).join("");
     }
 
-    function buildVerifyUrl(code, hash) {
+    function buildVerifyUrl(order) {
       const base = window.location.origin + window.location.pathname;
-      return `${base}?pedido=${encodeURIComponent(code)}&chk=${encodeURIComponent(hash)}`;
+      return `${base}?pedido=${encodeURIComponent(order.code)}&chk=${encodeURIComponent(order.hash)}`;
+    }
+
+    function buildQrImageUrl(text) {
+      return "https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=" + encodeURIComponent(text);
     }
 
     async function confirmAndSendWhatsApp() {
-      const { items, total, count } = getCartSummary();
+      const { total, items } = getCartSummary();
       if (!items.length) return;
 
       const edificio = document.getElementById("edificio-input").value.trim();
       const depto = document.getElementById("depto-input").value.trim();
-      const cliente = document.getElementById("cliente-input").value.trim() || "Vecino";
-      const nota = document.getElementById("nota-input").value.trim();
-
       if (deliveryType === "Entrega a departamento" && (!edificio || !depto)) {
         document.getElementById("delivery-error").style.display = "block";
         return;
       }
       document.getElementById("delivery-error").style.display = "none";
-      saveBuyerProfile();
 
-      const btn = document.getElementById("btn-send-wa");
-      const prevText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = "Reservando stock y registrando...";
+      const cliente = document.getElementById("cliente-input").value.trim() || "Vecino/a";
+      const nota = document.getElementById("nota-input").value.trim();
+      const code = consumeOrderCode();
+      const entregaText = deliveryType === "Retiro" ? "Retiro (Edificio 8, Depto 32)" : `${edificio}, ${depto}`;
+      const hash = computeValidationHash(`${code}|${cliente}|${total}`);
 
-      const deliveryText = deliveryType === "Retiro"
-        ? "Retiro (Edificio 8, Departamento 32)"
-        : `${edificio}, ${depto}`;
-
-      let code = peekNextOrderCode();
-      const draftPayload = `MICROMERCADO|${cliente}|${deliveryText}|${paymentMethod}|${count} items|${total}`;
-      const hash = computeValidationHash(draftPayload);
-
-      const payloadToSend = {
-        cliente,
-        deliveryText,
-        paymentMethod,
-        nota,
-        items,
-        total,
-        hash
-      };
-
-      if (APPS_SCRIPT_URL) {
-        try {
-          const res = await fetch(APPS_SCRIPT_URL, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            redirect: "follow",
-            body: JSON.stringify(payloadToSend)
-          });
-          const data = await res.json();
-          if (!data || !data.ok) {
-            showToast((data && data.error) || "No se pudo reservar el stock");
-            await syncCatalogFromSheet();
-            btn.disabled = false;
-            btn.textContent = prevText;
-            return;
-          }
-          if (data.code) code = data.code;
-        } catch (e) {
-          code = consumeOrderCode();
-          showToast("Sin conexión con planilla: se usó correlativo local");
-        }
-      } else {
-        code = consumeOrderCode();
-      }
-
-      const qrPayload = buildVerifyUrl(code, hash);
-      const orderRecord = {
+      const order = {
         code,
-        createdAt: new Date().toLocaleString("es-CL"),
-        cliente,
-        paymentMethod,
-        deliveryType,
-        deliveryText,
-        nota,
-        items,
-        total,
         hash,
-        qrPayload,
+        fecha: new Date().toLocaleString("es-CL"),
+        cliente,
+        entrega: entregaText,
+        pago: paymentMethod,
+        nota,
+        total,
+        items,
         estado: "Pendiente"
       };
 
-      saveOrderToHistory(orderRecord);
+      saveOrderToHistory(order);
+      activeReceiptOrder = order;
 
-      let msg = `Hola! Pedido *${code}* en el Micromercado:\n\n`;
-      items.forEach(i => { msg += `• ${i.q}x ${i.nombre} (${formatCLP(i.sub)})\n`; });
-      msg += `\n*Total: ${formatCLP(total)}*\n`;
-      msg += `Cliente: ${cliente}\n`;
-      msg += `Pago: ${paymentMethod}\n`;
-      if (paymentMethod === "Transferencia") {
-        msg += `Datos: 17.831.533-1 | Nelson Alejandro Huerta Azocar | Banco Estado | Cuenta RUT | 17831533\n`;
-      }
-      msg += `Entrega: ${deliveryText}\n`;
-      if (nota) msg += `Nota: ${nota}\n`;
-      msg += `Validación QR: ${qrPayload}`;
+      try {
+        await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          redirect: "follow",
+          body: JSON.stringify({ action: "createOrder", ...order })
+        });
+      } catch (e) {}
 
-      window.open(`https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(msg)}`, "_blank");
+      for (const id of Object.keys(cart)) delete cart[id];
+      await syncProductsFromSheet();
 
-      Object.keys(cart).forEach(k => delete cart[k]);
-      document.getElementById("nota-input").value = "";
-      await syncCatalogFromSheet();
-      renderCatalog();
-      updateCounters();
-      btn.textContent = prevText;
+      const lines = [
+        `Hola! Quiero hacer el *${code}* en Micromercado Condominio:`,
+        ...items.map(it => `• ${it.q}x ${it.nombre} (${formatCLP(it.sub)})`),
+        `Total: *${formatCLP(total)}*`,
+        `Pago: ${paymentMethod}`,
+        `Entrega: ${entregaText}`,
+        `Cliente: ${cliente}`,
+        nota ? `Nota: ${nota}` : "",
+        `Comprobante: ${buildVerifyUrl(order)}`
+      ].filter(Boolean);
+
+      window.open(`https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank");
       showView("receipt");
-      renderReceiptSelector(code);
+      loadSavedOrder(code);
     }
 
-    function repeatOrder(code) {
-      const order = getOrdersHistory().find(o => o.code === code);
-      if (!order) return;
-      Object.keys(cart).forEach(k => delete cart[k]);
-      order.items.forEach(i => {
-        const prod = PRODUCTOS.find(p => p.id == i.id);
-        if (prod && prod.activo !== false && Number(prod.stock) > 0) {
-          cart[i.id] = Math.min(i.q, Number(prod.stock));
-        }
-      });
-      renderCatalog();
-      updateCounters();
-      showToast("Pedido cargado al carrito");
-      showView("cart");
-    }
-
-    function renderReceiptSelector(selectedCode) {
+    function renderReceiptSelector() {
       const history = getOrdersHistory();
-      const select = document.getElementById("saved-orders-select");
+      const sel = document.getElementById("saved-orders-select");
       if (!history.length) {
-        select.innerHTML = `<option value="">Sin pedidos cerrados aún</option>`;
-        document.getElementById("receipt-content").innerHTML =
-          `<div class="empty-state">Aún no has cerrado ningún pedido. Al enviar por WhatsApp aparecerá aquí su QR de validación.</div>`;
+        sel.innerHTML = `<option value="">Sin pedidos guardados</option>`;
+        document.getElementById("receipt-content").innerHTML = `<div class="empty-state">Aún no hay comprobantes generados.</div>`;
         return;
       }
-      const target = selectedCode || history[0].code;
-      select.innerHTML = history.map(o =>
-        `<option value="${o.code}" ${o.code === target ? "selected" : ""}>${o.code} — ${o.cliente} (${formatCLP(o.total)})</option>`
-      ).join("");
-      loadSavedOrder(target);
+      sel.innerHTML = history.map(o => `<option value="${o.code}">${o.code} — ${formatCLP(o.total)} (${o.estado})</option>`).join("");
+      const targetCode = (activeReceiptOrder && activeReceiptOrder.code) || history[0].code;
+      sel.value = targetCode;
+      loadSavedOrder(targetCode);
     }
 
     function loadSavedOrder(code) {
-      const order = getOrdersHistory().find(o => o.code === code);
+      const history = getOrdersHistory();
+      const order = history.find(o => o.code === code) || history[0];
       if (!order) return;
       activeReceiptOrder = order;
-      const isDelivered = String(order.estado || "").toLowerCase() === "entregado";
-      const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(order.qrPayload)}`;
-      const itemsHtml = order.items.map(i =>
-        `<div class="cart-item"><span>${i.q}x ${i.nombre}</span><strong>${formatCLP(i.sub)}</strong></div>`
-      ).join("");
 
-      const adminControlsHtml = isAdmin ? `
-        <div class="admin-box">
-          <div class="admin-title">Controles de administrador</div>
-          <button type="button" class="btn-action green" onclick="verifyOrderLive('${order.code}', '${order.hash}', true)">Verificar en planilla (Sheets)</button>
-          <button type="button" class="btn-action dark" onclick="markOrderDelivered('${order.code}')">Marcar como Entregado</button>
-        </div>
-      ` : "";
+      const verifyUrl = buildVerifyUrl(order);
+      const isDelivered = order.estado === "Entregado";
+      const adminControls = isAdmin
+        ? `<div class="admin-box">
+             <div class="admin-title">Control admin de pedido</div>
+             <button type="button" class="btn-action green" onclick="markOrderStatus('${order.code}', 'Entregado')">Marcar como Entregado</button>
+             <button type="button" class="btn-action dark" onclick="markOrderStatus('${order.code}', 'Pendiente')">Volver a Pendiente</button>
+           </div>`
+        : "";
 
       document.getElementById("receipt-content").innerHTML = `
         <div class="qr-hero">
-          <div class="order-badge">${order.code} · Validación #${order.hash}</div>
-          <h2 style="margin-bottom:4px;">QR principal de identificación</h2>
-          <p style="font-size:0.84rem;color:var(--muted);">Escanéalo para consultar el estado de este pedido.</p>
-          <img id="receipt-qr-img" crossorigin="anonymous" src="${qrSrc}" alt="QR principal ${order.code}" />
-          <div class="qr-code-text">${order.qrPayload}</div>
-          <div class="state-banner ${isDelivered ? "delivered" : ""}" id="state-banner">
-            Estado: ${order.estado || "Pendiente"}
-          </div>
-          ${adminControlsHtml}
-          <button type="button" class="btn-action dark" onclick="copyValidationCode()">Copiar enlace de validación</button>
-          <button type="button" class="btn-action" onclick="downloadReceiptImage()">Descargar comprobante en imagen (PNG)</button>
-          <button type="button" class="btn-secondary" onclick="repeatOrder('${order.code}')">Repetir este pedido</button>
+          <strong>${order.code}</strong>
+          <img src="${buildQrImageUrl(verifyUrl)}" alt="QR ${order.code}" />
+          <div class="qr-code-text">${verifyUrl}</div>
+          <div class="state-banner ${isDelivered ? "delivered" : ""}">Estado: ${order.estado}</div>
+          ${adminControls}
         </div>
-
         <div class="meta-grid">
-          <div class="meta-box"><span>Comprador</span><strong>${order.cliente}</strong></div>
-          <div class="meta-box"><span>Fecha / Hora</span><strong>${order.createdAt}</strong></div>
-          <div class="meta-box"><span>Pago</span><strong>${order.paymentMethod}</strong></div>
-          <div class="meta-box"><span>Entrega</span><strong>${order.deliveryText}</strong></div>
+          <div class="meta-box"><span>Cliente</span><strong>${order.cliente}</strong></div>
+          <div class="meta-box"><span>Total</span><strong>${formatCLP(order.total)}</strong></div>
+          <div class="meta-box"><span>Pago</span><strong>${order.pago}</strong></div>
+          <div class="meta-box"><span>Entrega</span><strong>${order.entrega}</strong></div>
         </div>
-
-        <h3 style="font-size:0.98rem;margin-bottom:6px;">Resumen del pedido</h3>
-        ${itemsHtml}
-        ${order.nota ? `<p style="margin-top:10px;font-size:0.88rem;color:var(--muted);">Nota: ${order.nota}</p>` : ""}
-        <div class="summary-total">
-          <span>Total</span>
-          <strong>${formatCLP(order.total)}</strong>
+        <div>
+          ${(order.items || []).map(it => `<div class="cart-item"><span>${it.q}x ${it.nombre}</span><strong>${formatCLP(it.sub)}</strong></div>`).join("")}
         </div>
       `;
     }
 
-    async function verifyOrderLive(code, chk, notify) {
-      const banner = document.getElementById("state-banner");
-      if (!APPS_SCRIPT_URL) return;
-      try {
-        const url = `${APPS_SCRIPT_URL}?action=verify&code=${encodeURIComponent(code)}&chk=${encodeURIComponent(chk || "")}`;
-        const res = await fetch(url);
-        const data = await res.json();
-        if (data && data.ok && data.found) {
-          const isDelivered = String(data.estado || "").toLowerCase() === "entregado";
-          if (banner) {
-            banner.className = isDelivered ? "state-banner delivered" : "state-banner";
-            banner.textContent = `Estado: ${data.estado}`;
-          }
-          const stored = getOrdersHistory().find(o => o.code === code);
-          if (stored) {
-            stored.estado = data.estado;
-            saveOrderToHistory(stored);
-          }
-          if (notify) showToast(`Estado en Sheets: ${data.estado}`);
-        } else if (notify) {
-          showToast("Pedido no encontrado en planilla");
-        }
-      } catch (e) {
-        if (notify) showToast("No se pudo consultar la planilla");
-      }
-    }
+    async function markOrderStatus(code, nextEstado) {
+      const history = getOrdersHistory();
+      const order = history.find(o => o.code === code);
+      if (!order) return;
+      order.estado = nextEstado;
+      saveOrderToHistory(order);
+      loadSavedOrder(code);
+      renderReceiptSelector();
 
-    async function markOrderDelivered(code) {
-      if (!isAdmin || !APPS_SCRIPT_URL) return;
       try {
-        const res = await fetch(APPS_SCRIPT_URL, {
+        await fetch(APPS_SCRIPT_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           redirect: "follow",
-          body: JSON.stringify({ action: "status", code, estado: "Entregado" })
+          body: JSON.stringify({ action: "status", code, estado: nextEstado })
         });
-        const data = await res.json();
-        if (data && data.ok) {
-          const stored = getOrdersHistory().find(o => o.code === code);
-          if (stored) {
-            stored.estado = "Entregado";
-            saveOrderToHistory(stored);
-          }
-          loadSavedOrder(code);
-          showToast(`${code} marcado como Entregado`);
-        } else {
-          showToast((data && data.error) || "No se pudo actualizar");
-        }
+        showToast(`Estado actualizado a ${nextEstado}`);
       } catch (e) {
-        showToast("Error al actualizar estado");
-      }
-    }
-
-    function copyValidationCode() {
-      if (!activeReceiptOrder) return;
-      copyText(activeReceiptOrder.qrPayload, "Enlace de validación copiado");
-    }
-
-    function downloadReceiptImage() {
-      if (!activeReceiptOrder) return;
-      const o = activeReceiptOrder;
-      const canvas = document.createElement("canvas");
-      const lineH = 26;
-      canvas.width = 720;
-      canvas.height = 420 + o.items.length * lineH;
-      const ctx = canvas.getContext("2d");
-
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      ctx.fillStyle = "#111827";
-      ctx.fillRect(0, 0, canvas.width, 84);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 26px system-ui, sans-serif";
-      ctx.fillText("Micromercado Condominio", 28, 42);
-      ctx.font = "16px system-ui, sans-serif";
-      ctx.fillStyle = "#d1d5db";
-      ctx.fillText(`${o.code}  ·  Estado: ${o.estado || "Pendiente"}  ·  ${o.createdAt}`, 28, 68);
-
-      let y = 122;
-      ctx.fillStyle = "#111827";
-      ctx.font = "bold 20px system-ui, sans-serif";
-      ctx.fillText(`Comprador: ${o.cliente}`, 28, y); y += 30;
-      ctx.font = "18px system-ui, sans-serif";
-      ctx.fillText(`Entrega: ${o.deliveryText}`, 28, y); y += 28;
-      ctx.fillText(`Pago: ${o.paymentMethod}   |   Total: ${formatCLP(o.total)}`, 28, y); y += 36;
-
-      ctx.strokeStyle = "#e5e7eb";
-      ctx.beginPath(); ctx.moveTo(28, y - 14); ctx.lineTo(692, y - 14); ctx.stroke();
-
-      ctx.font = "bold 18px system-ui, sans-serif";
-      ctx.fillText("Detalle del pedido", 28, y); y += 28;
-      ctx.font = "17px system-ui, sans-serif";
-      o.items.forEach(item => {
-        ctx.fillText(`${item.q}x ${item.nombre}`, 28, y);
-        ctx.fillText(formatCLP(item.sub), 580, y);
-        y += lineH;
-      });
-
-      y += 14;
-      ctx.font = "13px monospace";
-      ctx.fillStyle = "#4b5563";
-      ctx.fillText(`QR: ${o.qrPayload.slice(0, 88)}`, 28, y);
-
-      const qrImg = document.getElementById("receipt-qr-img");
-      if (qrImg && qrImg.complete && qrImg.naturalWidth > 0) {
-        try { ctx.drawImage(qrImg, 510, 108, 180, 180); } catch (e) {}
-      }
-
-      const link = document.createElement("a");
-      link.download = `${o.code}_comprobante.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
-      showToast("Comprobante PNG descargado");
-    }
-
-    async function syncCatalogFromSheet() {
-      if (!APPS_SCRIPT_URL) return;
-      try {
-        const res = await fetch(APPS_SCRIPT_URL);
-        const data = await res.json();
-        if (data && data.ok && Array.isArray(data.products)) {
-          data.products.forEach(remote => {
-            const local = PRODUCTOS.find(p => p.id === Number(remote.id));
-            if (local) {
-              local.precio = Number(remote.precio);
-              local.stock = Number(remote.stock);
-              if (remote.activo !== undefined) local.activo = remote.activo !== false;
-              if (remote.nombre) local.nombre = remote.nombre;
-              if (remote.desc) local.desc = remote.desc;
-              if (remote.cat) local.cat = remote.cat;
-              if (remote.activo === false && cart[local.id]) delete cart[local.id];
-            }
-          });
-          renderFilters();
-          renderCatalog();
-          updateCounters();
-        }
-      } catch (e) {}
-    }
-
-    async function checkQueryReceipt() {
-      const params = new URLSearchParams(window.location.search);
-      const pedido = params.get("pedido");
-      const chk = params.get("chk") || "";
-      if (pedido) {
-        const match = getOrdersHistory().find(o => o.code === pedido);
-        showView("receipt");
-        if (match) {
-          renderReceiptSelector(pedido);
-          await verifyOrderLive(pedido, chk || match.hash, false);
-        } else {
-          document.getElementById("receipt-content").innerHTML = `
-            <div class="qr-hero">
-              <div class="order-badge">${pedido}</div>
-              <div class="state-banner" id="state-banner">Consultando estado...</div>
-            </div>
-          `;
-          await verifyOrderLive(pedido, chk, false);
-        }
+        showToast("Actualizado localmente");
       }
     }
 
@@ -1118,9 +1019,7 @@
     renderFilters();
     renderCatalog();
     updateCounters();
-    syncCatalogFromSheet();
-    checkQueryReceipt();
-    setInterval(updateStoreStatus, 60000);
+    syncProductsFromSheet();
   </script>
 </body>
 </html>
